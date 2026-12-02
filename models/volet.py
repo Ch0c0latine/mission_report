@@ -16,7 +16,7 @@ intervenants plutôt que leurs jours.
 """
 import re
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from babel.dates import format_date as babel_format_date
 from dateutil.relativedelta import relativedelta
@@ -258,6 +258,25 @@ class SaleOrder(models.Model):
         }
 
 
+NEWLINE = chr(10)
+#: « 01/10/2026 – 31/10/2026 » dans le libellé d'une ligne de journées.
+PERIOD_RE = re.compile(r'(\d{2}/\d{2}/\d{4})\s*[–-]\s*(\d{2}/\d{2}/\d{4})')
+#: Début du texte de provision d'une ligne de frais de volet (voir ``_volet_lines``), en anglais et en français.
+ESTIMATE_RE = re.compile(r"^(Estimate based on the previous phases|Provision estimative d.après les volets précédents)")
+
+
+def period_in_name(name):
+    """(début, fin) lue dans le libellé d'une ligne, ou None."""
+    found = PERIOD_RE.findall(name or '')
+    if not found:
+        return None
+    try:
+        start, end = (datetime.strptime(day, '%d/%m/%Y').date() for day in found[-1])
+    except ValueError:
+        return None
+    return (start, end) if start <= end else None
+
+
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
@@ -282,6 +301,51 @@ class SaleOrderLine(models.Model):
             if line.mission_period_start and line.mission_period_end \
                     and line.mission_period_end < line.mission_period_start:
                 raise ValidationError(_("The end of the period of the line \"%s\" precedes its start.", line.name))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Une ligne de journées dont le libellé donne la période, sans les champs : ils la prennent."""
+        for vals in vals_list:
+            if 'name' in vals and not (vals.get('mission_period_start') or vals.get('mission_period_end'))                     and not vals.get('display_type') and vals.get('product_id'):
+                product = self.env['product.product'].browse(vals['product_id'])
+                period = period_in_name(vals['name']) if product.type == 'service'                     and not product.can_be_expensed else None
+                if period:
+                    vals['mission_period_start'], vals['mission_period_end'] = period
+        return super().create(vals_list)
+
+    def write(self, vals):
+        """Libellé et période d'une ligne de journées disent la même chose : le PDF lit la période.
+
+        Changer l'un met l'autre à jour (un libellé qui n'en donne aucune laisse la période).
+        """
+        by_name = 'name' in vals and not ('mission_period_start' in vals or 'mission_period_end' in vals)
+        by_period = ('mission_period_start' in vals or 'mission_period_end' in vals) and 'name' not in vals
+        result = super().write(vals)
+        if by_name:
+            for line in self.filtered('mission_day_line'):
+                period = period_in_name(line.name)
+                if period and period != (line.mission_period_start, line.mission_period_end):
+                    line.write({'mission_period_start': period[0], 'mission_period_end': period[1]})
+        elif by_period:
+            for line in self.filtered('mission_day_line'):
+                label = line.mission_period_label()
+                found = PERIOD_RE.search(line.name or '')
+                if label and found and found.group(0) != label:
+                    line.write({'name': PERIOD_RE.sub(label, line.name, count=1)})
+        return result
+
+    def _prepare_invoice_line(self, **optional_values):
+        """Les frais de la facture sont ceux du mois : pas la provision estimée au devis du volet."""
+        values = super()._prepare_invoice_line(**optional_values)
+        if self.display_type or not self.product_id.can_be_expensed:
+            return values
+        lines = (values.get('name') or '').split(NEWLINE)
+        if len(lines) > 1 and ESTIMATE_RE.match(lines[1]):
+            lang = self.order_id.partner_id.lang or self.env.lang
+            # « /mois_annee » est remplacé à la comptabilisation (account.move._mission_fill_month).
+            values['name'] = NEWLINE.join([lines[0], self.with_context(lang=lang).env._(
+                "Actual expenses of %s", '/mois_annee')])
+        return values
 
     def mission_period_label(self):
         """« 01/10/2026 – 31/10/2026 », vide sans période."""

@@ -56,6 +56,19 @@ that month still in draft: generating again follows the days left. On the
 mission, the quota table shows apart the IGD of months with no day entered and
 no adjustment, which count for no quota.
 
+IGD expenses (lodging, meals) are never re-invoiced: with the receipt scanner installed, they
+are created, or switched to an IGD product, as "No" rather than "To decide", which would hold their
+approval for a choice nobody has to make.
+
+## Reports and quotes
+
+A monthly activity report not yet validated shows how many working days have neither a mission nor
+a time off entered: a month validated incomplete is invoiced incomplete.
+
+On a quote, the label of a day line ("04/01/2027 – 31/01/2027") and its period dates follow each
+other: the PDF prints the period. On the invoice, an expense line created with an estimate of the
+previous phases reads "Actual expenses of <month>" instead of the estimate.
+
 ## Overview
 
 The overview opens on the year. A click on an entry opens it; a click on a day

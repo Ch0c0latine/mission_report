@@ -346,3 +346,33 @@ class TestVoletsMensuels(TestSaleDelivery):
         again = self._create(self._wizard(self.order, '2031-06-01', '2031-06-30'))
         self.assertEqual(again.order_line.filtered(lambda l: l.product_id == fee).product_uom_qty, 0.0)
 
+    def test_label_and_period_of_a_day_line_follow_each_other(self):
+        order = self._second(date(2031, 1, 1), date(2031, 1, 31), [(date(2031, 1, 1), date(2031, 1, 31), 10)],
+                             confirm=False)
+        line = order.order_line
+        line.name = "%s\n04/01/2031 – 31/01/2031" % self.service.name
+        self.assertEqual((line.mission_period_start, line.mission_period_end), (date(2031, 1, 4), date(2031, 1, 31)))
+        line.mission_period_start = date(2031, 1, 6)
+        self.assertEqual(line.mission_period_label(), "06/01/2031 – 31/01/2031")
+        self.assertIn("06/01/2031 – 31/01/2031", line.name)
+        self.assertNotIn("04/01/2031", line.name)
+        line.name = "Libellé libre sans période"
+        self.assertEqual(line.mission_period_start, date(2031, 1, 6), "no period in the label: the dates stay")
+
+    def test_invoiced_expenses_do_not_carry_the_estimate_of_the_quote(self):
+        self.client_a.lang = 'fr_FR'  # the invoice speaks the language of the customer
+        expenses = self.env['product.product'].create({
+            'name': 'Dépenses libellé', 'type': 'service', 'can_be_expensed': True, 'list_price': 1.0})
+        order = self.env['sale.order'].create({
+            'partner_id': self.client_a.id,
+            'order_line': [Command.create({
+                'product_id': expenses.id, 'product_uom_qty': 300.0, 'price_unit': 1.0,
+                'name': "Dépenses libellé\nProvision estimative d'après les volets précédents : 29,00 € par jour "
+                        "travaillé (580,00 € pour 20 jours), pour 64 jours.",
+            }), Command.create({'product_id': self.service.id, 'product_uom_qty': 5.0})],
+        })
+        order.action_confirm()
+        values = order.order_line.filtered(lambda l: l.product_id == expenses)._prepare_invoice_line()
+        self.assertEqual(values['name'], "Dépenses libellé\nFrais réels de /mois_annee")
+        plain = order.order_line.filtered(lambda l: l.product_id == self.service)._prepare_invoice_line()
+        self.assertNotIn("Frais réels", plain['name'])

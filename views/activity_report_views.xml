@@ -51,6 +51,11 @@
                         <button name="action_generate_holidays" type="object" class="btn btn-link p-0 ms-2"
                                 string="Generate the French public holidays"/>
                     </div>
+                    <div class="alert alert-warning" role="alert" invisible="missing_days &lt;= 0 or state == 'validated'">
+                        <field name="missing_days" class="oe_inline fw-bold"/>
+                        working days of the month have no mission and no time off entered. Enter them before
+                        validating: a month validated incomplete is invoiced incomplete.
+                    </div>
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
                     </div>

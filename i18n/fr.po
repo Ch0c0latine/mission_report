@@ -5378,3 +5378,23 @@ msgstr ""
 "IGD créées sur des mois sans aucune journée saisie sur la mission ni "
 "ajustement : ces mois ne comptent pour aucun quota. Saisir les journées du "
 "mois, ou un ajustement, ou retirer ces IGD."
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report__missing_days
+msgid "Days without entry"
+msgstr "Jours sans saisie"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_view_form
+msgid ""
+"working days of the month have no mission and no time off entered. Enter "
+"them before validating: a month validated incomplete is invoiced incomplete."
+msgstr ""
+"jours ouvrés du mois sans mission ni congé saisis. Saisissez-les avant de "
+"valider : un mois validé incomplet est facturé incomplet."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/volet.py:0
+msgid "Actual expenses of %s"
+msgstr "Frais réels de %s"

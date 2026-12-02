@@ -105,6 +105,9 @@ class MissionActivityReport(models.Model):
     potential_hours = fields.Float(string="Working hours", compute='_compute_totals')
     mission_hours = fields.Float(string="Mission hours", compute='_compute_totals')
     absence_days = fields.Float(string="Time off days", compute='_compute_totals')
+    # Jours ouvrés sans mission ni congé : un mois validé ainsi est facturé incomplet. Pas d'alerte
+    # pour une mission à l'heure (ses heures ne se comparent pas aux jours).
+    missing_days = fields.Float(string="Days without entry", compute='_compute_totals')
     preview_html = fields.Html(compute='_compute_preview_html', sanitize=False)
     note_ids = fields.One2many(
         'mission.activity.report.note', 'report_id', string="Information per day",
@@ -168,7 +171,7 @@ class MissionActivityReport(models.Model):
         for report in self:
             if not (report.employee_id and report.date_from):
                 report.potential_days = report.mission_days = report.absence_days = 0.0
-                report.potential_hours = report.mission_hours = 0.0
+                report.potential_hours = report.mission_hours = report.missing_days = 0.0
                 continue
             data = report._get_report_data()
             report.potential_days = data['potential_days']
@@ -176,6 +179,8 @@ class MissionActivityReport(models.Model):
             report.absence_days = data['absence_total']
             report.potential_hours = data['potential_hours'] or 0.0
             report.mission_hours = data['mission_hours_total']
+            report.missing_days = 0.0 if data['mission_hours_total'] else max(
+                0.0, data['potential_days'] - data['mission_total'] - data['absence_total'])
 
     @api.depends('employee_id', 'date_from', 'state', 'snapshot', 'comment',
                  'note_ids.date', 'note_ids.note')

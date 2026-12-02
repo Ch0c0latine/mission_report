@@ -267,3 +267,10 @@ class TestActivityReport(TransactionCase):
         self.assertEqual(len(tasks(self.manager)), 1, "the manager is asked to validate it")
         self.report.with_user(self.manager).action_validate()
         self.assertFalse(tasks(self.manager))
+
+    def test_days_without_entry_are_counted(self):
+        """May 2031: 19 working days, 11 of mission, 1 off: 7 days nobody entered."""
+        self.assertEqual(self.report.missing_days, 7)
+        self._entry(self.project_a, '2031-05-02', '2031-05-02')
+        self.report.invalidate_recordset()
+        self.assertEqual(self.report.missing_days, 6)

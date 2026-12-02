@@ -254,6 +254,30 @@ class HrExpense(models.Model):
     project_id = fields.Many2one('project.project')
     igd_generated = fields.Boolean(readonly=True, copy=False, groups=IGD_GROUP)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        expenses = super().create(vals_list)
+        expenses._igd_not_reinvoiced()
+        return expenses
+
+    def write(self, vals):
+        result = super().write(vals)
+        if 'product_id' in vals and 'reinvoice_mode' not in vals:
+            self._igd_not_reinvoiced()
+        return result
+
+    def _igd_not_reinvoiced(self):
+        """Une IGD (barème Urssaf) n'est jamais refacturée : « Non » plutôt que « À décider ».
+
+        Sans cela, l'approbation des frais reste bloquée sur un choix que personne n'a à faire. Le
+        choix reste libre ensuite : seul « À décider » est remplacé, à la création ou au changement
+        d'article. Sans expense_scan, la dépense n'a pas ce choix.
+        """
+        if 'reinvoice_mode' not in self._fields:
+            return
+        undecided = self.sudo().filtered(lambda e: e.reinvoice_mode == 'todo' and e.product_id.igd_category)
+        undecided.write({'reinvoice_mode': 'none'})
+
 
 class HrLeave(models.Model):
     """Des journées de mission retirées après la génération : les IGD du mois encore en

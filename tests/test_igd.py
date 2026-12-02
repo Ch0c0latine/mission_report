@@ -273,3 +273,21 @@ class TestIgd(TestSaleDelivery):
         created = self.env['hr.expense'].search([
             ('employee_id', '=', self.employee.id), ('igd_generated', '=', True)])
         self.assertGreater(sum(created.mapped('total_amount')), 500.0)
+
+    def test_an_igd_expense_is_not_left_to_decide(self):
+        """Les IGD ne sont jamais refacturées : « Non », pas « À décider » (avec expense_scan)."""
+        if 'reinvoice_mode' not in self.env['hr.expense']._fields:
+            self.skipTest("expense_scan is not installed: no re-invoicing choice")
+        company = self.env.company
+        product = company.igd_lodging_product_id
+        self.assertTrue(product)
+        employee = self.env['hr.employee'].create({'name': 'IGD sans choix', 'company_id': company.id})
+        other = self.env['product.product'].create({'name': 'Autre frais', 'can_be_expensed': True})
+        project = self.env['project.project'].create({'name': 'Projet sans choix'})
+        values = {'employee_id': employee.id, 'project_id': project.id, 'total_amount_currency': 10.0}
+        igd = self.env['hr.expense'].create(dict(values, name='IGD', product_id=product.id, reinvoice_mode='todo'))
+        self.assertEqual(igd.reinvoice_mode, 'none')
+        plain = self.env['hr.expense'].create(dict(values, name='Autre', product_id=other.id, reinvoice_mode='todo'))
+        self.assertEqual(plain.reinvoice_mode, 'todo', "only IGD products are settled for the user")
+        plain.write({'product_id': product.id})
+        self.assertEqual(plain.reinvoice_mode, 'none')
