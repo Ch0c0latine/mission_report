@@ -226,7 +226,7 @@ class TestMissionOrders(TestSaleDelivery):
         self.assertFalse(move.name and move.name != '/')
         reason = leave._mission_lock_reason()
         self.assertTrue(reason)
-        self.assertIn("draft", reason.lower())
+        self.assertIn("brouillon de", reason)  # the class reads the French texts
         with self.assertRaises(UserError):
             leave.unlink()
         move.action_post()
