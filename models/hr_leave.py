@@ -370,6 +370,18 @@ class HrLeave(models.Model):
         'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
         'project_id', 'employee_id')
 
+    def _mission_invoice_label(self, move):
+        """L'intitulé d'une facture dans un message : son numéro, ou ce qui dit lequel est le brouillon.
+
+        Un brouillon n'a pas encore de numéro (False ou « / »).
+        """
+        if move.name and move.name != '/':
+            return move.name
+        month = format_date(self.env, move.mission_month, date_format='MMMM y')
+        if move.ref:
+            return _("draft %(ref)s, %(month)s", ref=move.ref, month=month)
+        return _("draft of %(month)s", month=month)
+
     def _mission_lock_reason(self):
         """Le motif qui interdit de modifier les journées de la saisie, sinon False."""
         self.ensure_one()
@@ -390,7 +402,8 @@ class HrLeave(models.Model):
             invoices = self.project_id.sudo()._mission_all_orders().invoice_ids.filtered(
                 lambda m: m.state != 'cancel' and m.mission_month and first <= m.mission_month <= last)
             if invoices:
-                return _("This entry has been invoiced (%(invoices)s): its days can no longer be changed.", invoices=", ".join(invoices.mapped('name')))
+                return _("This entry has been invoiced (%(invoices)s): its days can no longer be changed.",
+                         invoices=", ".join(self._mission_invoice_label(move) for move in invoices))
         return False
 
     def _mission_check_unlocked(self):

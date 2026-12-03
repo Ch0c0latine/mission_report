@@ -5398,3 +5398,15 @@ msgstr ""
 #: code:addons/mission_report/models/volet.py:0
 msgid "Actual expenses of %s"
 msgstr "Frais réels de %s"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "draft of %(month)s"
+msgstr "brouillon de %(month)s"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "draft %(ref)s, %(month)s"
+msgstr "brouillon %(ref)s, %(month)s"

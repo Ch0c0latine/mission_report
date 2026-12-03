@@ -212,6 +212,26 @@ class TestMissionOrders(TestSaleDelivery):
             leave.unlink()
         self.assertEqual(leave.state, 'validate')
 
+    def test_a_draft_invoice_locks_the_days_and_says_so(self):
+        """A draft invoice has no number yet: the lock still answers, instead of failing."""
+        leave = self.env['hr.leave'].search([('project_id', '=', self.project_a.id), ('state', '=', 'validate')], limit=1)
+        orders = self.project_a._mission_all_orders()
+        self.assertTrue(orders)
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': orders[0].partner_id.id,
+            'mission_month': leave.request_date_from.replace(day=1),
+            'invoice_line_ids': [(0, 0, {'name': "Days", 'quantity': 1, 'price_unit': 100,
+                                         'sale_line_ids': [(4, orders[0].order_line[0].id)]})]})
+        self.assertIn(move, orders.invoice_ids)
+        self.assertFalse(move.name and move.name != '/')
+        reason = leave._mission_lock_reason()
+        self.assertTrue(reason)
+        self.assertIn("draft", reason.lower())
+        with self.assertRaises(UserError):
+            leave.unlink()
+        move.action_post()
+        self.assertIn(move.name, leave._mission_lock_reason())
+
     def test_a_period_without_working_day_is_refused(self):
         with self.assertRaisesRegex(ValidationError, 'aucun jour travaillé'):
             self.env['hr.leave'].create({
