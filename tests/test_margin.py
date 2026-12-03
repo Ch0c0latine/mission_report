@@ -533,8 +533,9 @@ class TestMargin(TransactionCase):
 
     def test_the_status_of_the_partners_is_offered_to_the_members_of_the_partner_department(self):
         Rule = self.env['mission.commission.rule']
-        associate = Rule.search([('rate_team', '>', 0)], limit=1)
-        manager = Rule.search([('rate_team', '=', 0), ('rate_full', '>', 0)], limit=1)
+        own = [('company_id', '=', self.env.company.id)]  # another company has statuses of its own
+        associate = Rule.search(own + [('rate_team', '>', 0)], limit=1)
+        manager = Rule.search(own + [('rate_team', '=', 0), ('rate_full', '>', 0)], limit=1)
         self.assertTrue(associate.partners_only)
         self.assertFalse(manager.partners_only)
         partners = self._partner_department()
