@@ -9,6 +9,11 @@ commande, pour que la contrainte « une fiche par commande » puisse être posé
 
 
 def migrate(cr, version):
+    # Une base plus ancienne que le calcul de marge (ou que son lien à la commande) n'a rien à dédoublonner.
+    cr.execute("""SELECT 1 FROM information_schema.columns
+                  WHERE table_name = 'mission_margin' AND column_name = 'order_id'""")
+    if not cr.fetchone():
+        return
     cr.execute("""
         UPDATE mission_margin m SET order_id = NULL
         WHERE m.order_id IS NOT NULL
