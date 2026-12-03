@@ -230,6 +230,7 @@ class TestMissionOrders(TestSaleDelivery):
         with self.assertRaises(UserError):
             leave.unlink()
         move.action_post()
+        move.mission_month = leave.request_date_from.replace(day=1)  # posting reads the month from today
         self.assertIn(move.name, leave._mission_lock_reason())
 
     def test_a_period_without_working_day_is_refused(self):
