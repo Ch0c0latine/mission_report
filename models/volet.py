@@ -594,7 +594,7 @@ class MissionVoletWizard(models.TransientModel):
             lines = order.order_line.filtered(lambda l: not l.display_type)
             spent += sum(max(l.qty_invoiced, l.qty_delivered) * l.price_unit
                          for l in lines if l.product_id.can_be_expensed)
-            day_lines = lines.filtered('mission_day_line')
+            day_lines = lines.filtered(lambda l: l.mission_day_line and not l.product_id.mission_half_day)
             if day_lines:
                 first = day_lines[:1].product_id
                 worked += sum(day_lines.filtered(lambda l: l.product_id == first).mapped('qty_delivered'))
@@ -616,7 +616,7 @@ class MissionVoletWizard(models.TransientModel):
         months = [(month, days) for month, days in self._months() if days]
         lines = order._get_copiable_order_lines().sorted(lambda l: (l.sequence, l.id))
         groups = defaultdict(lambda: self.env['sale.order.line'])
-        for line in lines.filtered('mission_day_line'):
+        for line in lines.filtered(lambda l: l.mission_day_line and not l.product_id.mission_half_day):
             groups[(line.product_id, line.price_unit)] |= line
         # Chaque produit reprend tous les jours de la période ; ses lignes (un prix différent) se
         # les partagent au prorata de leurs quantités.
@@ -625,8 +625,11 @@ class MissionVoletWizard(models.TransientModel):
             totals[product] += sum(group.mapped('product_uom_qty'))
         commands, done = [], set()
         for line in lines:
-            if not line.mission_day_line:
+            if not line.mission_day_line or line.product_id.mission_half_day:
                 vals = line.copy_data({'sequence': len(commands) + 1})[0]
+                # Les demi-journées ne se prévoient pas : la ligne repart de zéro.
+                if not line.display_type and line.product_id.mission_half_day:
+                    vals['product_uom_qty'] = 0.0
                 if not line.display_type and line.product_id.can_be_expensed:
                     vals['product_uom_qty'] = 0.0
                     if line.price_unit and estimate:

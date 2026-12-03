@@ -123,10 +123,18 @@ class MissionActivityReport(models.Model):
                 if unit != (order.mission_billing_unit or 'day'):
                     continue
                 order_lines = lines.filtered(lambda l: l.order_id == order)
+                # Une demi-journée au tarif propre : une unité de l'article « demi-journée » de
+                # l'affaire, à la place de la demie de sa première prestation.
+                half_lines = order_lines.filtered(lambda l: l.product_id.mission_half_day)
+                order_lines -= half_lines
+                replaced = self.env['product.product']
+                if half_lines and unit == 'day' and not float_compare(value, 0.5, precision_digits=2):
+                    replaced = order_lines.sorted(lambda l: (l.sequence, l.id))[:1].product_id
+                    totals[half_lines._mission_lines_on(day)] += 1.0
                 # Chaque prestation (produit) prend tous les jours : « Assistance » et « Frais par
                 # jour travaillé » en reçoivent chacune autant. Seules les lignes d'un même produit
                 # (les lignes mensuelles d'un volet, par exemple) se les partagent.
-                for product in order_lines.product_id:
+                for product in order_lines.product_id - replaced:
                     product_lines = order_lines.filtered(lambda l: l.product_id == product)
                     totals[product_lines._mission_lines_on(day)] += value
             delivered = defaultdict(float)

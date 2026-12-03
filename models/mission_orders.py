@@ -103,6 +103,12 @@ class ProjectProject(models.Model):
         order = self._mission_order_on(day) or self._mission_pick_order(self._mission_all_orders(), day)
         return order.mission_billing_unit or 'day'
 
+    def _mission_half_days_on(self, day):
+        """L'affaire de la mission à cette date, facturée au jour, accepte-t-elle les demi-journées ?"""
+        self.ensure_one()
+        order = self._mission_order_on(day) or self._mission_pick_order(self._mission_all_orders(), day)
+        return bool(order) and order.mission_billing_unit != 'hour' and order.mission_half_days
+
     def _mission_pick_order(self, orders, day):
         """Parmi ces affaires, celle dont la période contient la date (voir _mission_order_on)."""
         if not orders:

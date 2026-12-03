@@ -70,12 +70,35 @@ class HrLeave(models.Model):
         string="Duration", default='day',
         help="Mission billed per hour: a whole day counts the working hours of the day, a "
              "half day half of them, chosen hours exactly their hours.")
+    # Mission au jour dont l'affaire accepte les demi-journées : une simple case, sans les heures.
+    mission_half_allowed = fields.Boolean(compute='_compute_mission_hourly')
+    mission_half = fields.Boolean(
+        string="Half day", compute='_compute_mission_half', inverse='_inverse_mission_half',
+        help="The entry counts half a day, morning or afternoon.")
 
     @api.depends('project_id', 'request_date_from')
     def _compute_mission_hourly(self):
         for leave in self:
-            leave.mission_hourly = bool(leave.project_id) and \
-                leave.project_id.sudo()._mission_billing_unit_on(leave.request_date_from) == 'hour'
+            project = leave.project_id.sudo()
+            leave.mission_hourly = bool(project) and \
+                project._mission_billing_unit_on(leave.request_date_from) == 'hour'
+            leave.mission_half_allowed = bool(project) and not leave.mission_hourly and \
+                project._mission_half_days_on(leave.request_date_from)
+
+    @api.depends('mission_duration')
+    def _compute_mission_half(self):
+        for leave in self:
+            leave.mission_half = leave.mission_duration == 'half'
+
+    def _inverse_mission_half(self):
+        for leave in self:
+            if leave.mission_half != (leave.mission_duration == 'half'):
+                leave.mission_duration = 'half' if leave.mission_half else 'day'
+
+    @api.onchange('mission_half')
+    def _onchange_mission_half(self):
+        if self.project_id and self.mission_half != (self.mission_duration == 'half'):
+            self.mission_duration = 'half' if self.mission_half else 'day'
 
     @api.depends('leave_type_request_unit', 'project_id', 'mission_duration')
     def _compute_request_unit_half(self):
@@ -115,7 +138,11 @@ class HrLeave(models.Model):
         for leave in self.filtered(lambda l: l.project_id and l.mission_duration == 'half'
                                    and l.employee_id and l.date_from and l.date_to):
             days, _hours = result[leave.id]
-            result[leave.id] = (days, sum(leave._mission_hours_by_day().values()))
+            by_day = leave._mission_hours_by_day()
+            if not leave.mission_hourly:
+                # Mission au jour : une demie par jour, même quand matin et après-midi sont inégaux.
+                days = 0.5 * len(by_day)
+            result[leave.id] = (days, sum(by_day.values()))
         return result
 
     def _get_leaves_on_public_holiday(self):
@@ -353,15 +380,23 @@ class HrLeave(models.Model):
 
     @api.model
     def _mission_prepare_duration(self, vals, project):
-        """La durée d'une mission : demi-journée et heures pour une mission à l'heure seulement.
+        """La durée d'une mission : des heures sur une mission à l'heure seulement, une demi-journée
+        aussi sur une mission au jour dont l'affaire les accepte.
 
         Les cases d'Odoo (request_unit_half/hours) se déduisent de la durée : passées par un
         créneau du calendrier, elles la donnent quand la durée n'est pas fournie.
         """
         hours, half = vals.pop('request_unit_hours', False), vals.pop('request_unit_half', False)
-        hourly = project._mission_billing_unit_on(fields.Date.to_date(vals.get('request_date_from'))) == 'hour'
+        if 'mission_half' in vals:
+            ticked = vals.pop('mission_half')
+            if ticked:
+                vals['mission_duration'] = 'half'
+        day = fields.Date.to_date(vals.get('request_date_from'))
+        hourly = project._mission_billing_unit_on(day) == 'hour'
         if not hourly:
-            if vals.get('mission_duration', 'day') == 'day':
+            if 'mission_duration' not in vals and half and not hours and project._mission_half_days_on(day):
+                vals['mission_duration'] = 'half'
+            elif vals.get('mission_duration', 'day') == 'day':
                 vals['mission_duration'] = 'day'
         elif 'mission_duration' not in vals and (hours or half):
             vals['mission_duration'] = 'hours' if hours else 'half'
@@ -549,18 +584,22 @@ class HrLeave(models.Model):
 
     @api.onchange('project_id', 'request_date_from')
     def _onchange_mission_duration(self):
-        # Une mission au jour se saisit en journées entières.
-        if self.project_id and not self.mission_hourly:
+        # Une mission au jour se saisit en journées entières, ou en demies quand l'affaire les accepte.
+        if self.project_id and not self.mission_hourly \
+                and not (self.mission_half_allowed and self.mission_duration == 'half'):
             self.mission_duration = 'day'
 
     @api.constrains('project_id', 'mission_duration')
     def _check_mission_duration(self):
         for record in self:
-            if record.project_id and record.mission_duration != 'day' and not record.mission_hourly:
-                raise ValidationError(_(
-                    "The mission %s is billed per day: an entry counts whole days. Half days and "
-                    "hours are reserved for missions billed per hour (\"Billing\" field of the order).",
-                    record.project_id.display_name))
+            if not record.project_id or record.mission_duration == 'day' or record.mission_hourly:
+                continue
+            if record.mission_duration == 'half' and record.mission_half_allowed:
+                continue
+            raise ValidationError(_(
+                "The mission %s is billed per day: an entry counts whole days. Half days need the "
+                "\"Half days\" box of the order, hours an order billed per hour (\"Billing\" field).",
+                record.project_id.display_name))
 
     @api.onchange('holiday_status_id')
     def _onchange_holiday_status_id(self):

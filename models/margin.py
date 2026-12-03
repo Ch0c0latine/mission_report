@@ -715,7 +715,9 @@ class MissionMargin(models.Model):
     @api.model
     def _day_lines(self, order):
         """The lines of the days of the mission (services): not the expenses re-invoiced, not the notes."""
-        lines = order.order_line.filtered('mission_day_line') if order else order.order_line
+        lines = order.order_line.filtered(
+            lambda line: line.mission_day_line and not line.product_id.mission_half_day
+        ) if order else order.order_line
         return lines.filtered('product_uom_qty') or order.order_line.filtered(
             lambda line: not line.display_type and line.product_uom_qty) if order else lines
 

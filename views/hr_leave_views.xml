@@ -36,10 +36,14 @@
                 <field name="mission_duration" widget="radio" options="{'horizontal': true}"
                        invisible="entry_type != 'mission' or not mission_hourly"
                        readonly="state not in ('confirm', False)"/>
+                <field name="mission_half_allowed" invisible="1"/>
+                <field name="mission_half" widget="boolean_toggle"
+                       invisible="entry_type != 'mission' or not mission_half_allowed"
+                       readonly="state not in ('confirm', False)"/>
                 <div class="text-muted small" colspan="2"
-                     invisible="entry_type != 'mission' or mission_hourly or not project_id">
-                    Mission billed per day: an entry counts whole days. Half days and hours are reserved for
-                    missions billed per hour.
+                     invisible="entry_type != 'mission' or mission_hourly or mission_half_allowed or not project_id">
+                    Mission billed per day: an entry counts whole days. Half days are allowed by the order of the
+                    mission, hours by a billing per hour.
                 </div>
             </xpath>
 

@@ -189,6 +189,64 @@ class TestHeures(TransactionCase):
                            request_hour_from=9.0, request_hour_to=10.0)
         self.assertEqual((slot.mission_duration, slot.number_of_hours), ('hours', 1.0))
 
+    def test_une_affaire_au_jour_qui_accepte_les_demi_journees(self):
+        self.order_d.mission_half_days = True
+        half = self._entry(self.project_d, '2031-05-05', mission_duration='half',
+                           request_date_from_period='am', request_date_to_period='am')
+        self.assertEqual((half.number_of_days, half.number_of_hours), (0.5, 4.0))
+        self.assertEqual(half.duration_display, "0.5 jours")
+        self._entry(self.project_d, '2031-05-06')
+        # Des heures restent réservées aux missions à l'heure.
+        with self.assertRaises(ValidationError):
+            self._entry(self.project_d, '2031-05-07', mission_duration='hours',
+                        request_hour_from=9.0, request_hour_to=11.0)
+        report = self._report('2031-05-01')
+        self.assertEqual([(line['unit'], line['total']) for line in report._get_report_data()['missions']],
+                         [('day', 1.5)])
+        self._validate(report)
+        self.assertEqual(self.order_d.order_line.qty_delivered, 1.5)
+
+    def test_une_demi_journee_au_tarif_propre(self):
+        product = self.env['product.product'].create({
+            'name': 'Demi-journée', 'type': 'service', 'list_price': 450.0, 'invoice_policy': 'delivery',
+            'mission_half_day': True})
+        project = self._project('Mission Demie', self.client_d)
+        order = self._order(project, 'day', [(10.0, 700.0, None)], confirm=False, mission_half_days=True)
+        order.order_line = [Command.create({'product_id': product.id, 'product_uom_qty': 0.0})]
+        order.action_confirm()
+        order.project_id = project
+        self._entry(project, '2031-05-05')
+        for day, period in (('2031-05-06', 'am'), ('2031-05-07', 'pm')):
+            self._entry(project, day, mission_duration='half',
+                        request_date_from_period=period, request_date_to_period=period)
+        # Matin et après-midi d'un même jour : une journée entière.
+        for period in ('am', 'pm'):
+            self._entry(project, '2031-05-09', mission_duration='half',
+                        request_date_from_period=period, request_date_to_period=period)
+        report = self._report('2031-05-01')
+        self._validate(report)
+        day_line, half_line = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        self.assertEqual((day_line.qty_delivered, half_line.qty_delivered), (2.0, 2.0))
+        self.assertEqual(order.order_line.filtered('mission_day_line'), order.order_line)
+        self.assertEqual(self.env['mission.margin']._day_lines(order), day_line)
+
+    def test_formulaire_d_une_demi_journee_au_jour(self):
+        def new_form(day):
+            return Form(self.env['hr.leave'].with_context(
+                default_employee_id=self.employee.id, default_request_date_from=day,
+                default_request_date_to=day), view='hr_holidays.hr_leave_view_form')
+        form = new_form('2031-05-05')
+        form.project_id = self.project_d
+        self.assertFalse(form.mission_half_allowed)
+        self.order_d.mission_half_days = True
+        form = new_form('2031-05-12')
+        form.project_id = self.project_d
+        self.assertTrue(form.mission_half_allowed)
+        form.mission_half = True
+        self.assertEqual(form.mission_duration, 'half')
+        entry = form.save()
+        self.assertEqual((entry.mission_duration, entry.number_of_days), ('half', 0.5))
+
     def test_un_salarie_sans_droit_rh_pointe_en_heures(self):
         self.assertFalse(self.user.has_group('hr_holidays.group_hr_holidays_user'))
         self.assertFalse(self.user.has_group('sales_team.group_sale_salesman'))

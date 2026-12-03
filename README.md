@@ -19,6 +19,10 @@ A daily task does the same for every validated report, as a safety net.
 An order can instead be billed by the hour (Billing, under the project; default in the Sales
 settings): its entries are then full days, half days or custom hours counted in hours, and the
 validated hours, never added to days, become the delivered quantity of its lines in hours.
+An order billed per day can accept half days ("Half days" box): the entry takes a "Half day"
+switch, and a half day delivers half a unit of its service lines. When half a day has a price of
+its own, add to the order a service marked "Half day of a mission" on the product: each half day
+then delivers one unit of it, in place of half a unit of the first service of the order.
 
 Needs `sale_project`. Lines whose quantity is not delivered by hand (for
 example from timesheets) are left alone.

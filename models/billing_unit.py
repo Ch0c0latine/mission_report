@@ -37,6 +37,16 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.mission_hours_outside_schedule', readonly=False)
 
 
+class ProductTemplate(models.Model):
+    _inherit = 'product.template'
+
+    mission_half_day = fields.Boolean(
+        string="Half day of a mission",
+        help="Service with a price of its own for half a day: on a mission order billed per day with "
+             "half days, each half day delivers one unit of it, instead of half a unit of the first "
+             "service of the order.")
+
+
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
@@ -47,6 +57,11 @@ class SaleOrder(models.Model):
              "hour: the validated hours, on lines in hours at an hourly price.")
     mission_unit_warning = fields.Char(
         string="Unit warning", compute='_compute_mission_unit_warning')
+    mission_half_days = fields.Boolean(
+        string="Half days", tracking=True,
+        help="Order billed per day: its mission also accepts entries of half a day. A half day counts "
+             "half a unit on the service lines, or one unit of a \"half day\" product when the order "
+             "carries one: it then replaces the first service of the order.")
 
     @api.depends('mission_billing_unit', 'order_line.product_uom_id', 'order_line.mission_day_line')
     def _compute_mission_unit_warning(self):
