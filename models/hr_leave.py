@@ -346,7 +346,10 @@ class HrLeave(models.Model):
             elif 'project_id' not in vals and vals.get('holiday_status_id') and                     not self._is_activity_leave_type(self.env['hr.leave.type'].browse(vals['holiday_status_id'])):
                 # Un congé créé par code (congé groupé, import) : pas de mission par défaut.
                 vals['project_id'] = False
-        return super().create(vals_list)
+        leaves = super().create(vals_list)
+        if self.env.context.get(INTERNAL_KEY) != INTERNAL:
+            leaves._mission_flag_drafts({}, leaves._mission_counted())
+        return leaves
 
     @api.model
     def _mission_prepare_duration(self, vals, project):
@@ -364,7 +367,7 @@ class HrLeave(models.Model):
             vals['mission_duration'] = 'hours' if hours else 'half'
 
     # Champs qui décident des journées d'une saisie : figés une fois la saisie reprise dans un
-    # compte rendu soumis ou validé, ou facturée.
+    # compte rendu soumis ou validé, ou dans une facture comptabilisée.
     MISSION_LOCK_FIELDS = (
         'request_date_from', 'request_date_to', 'date_from', 'date_to', 'request_hour_from',
         'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
@@ -397,14 +400,64 @@ class HrLeave(models.Model):
             return _("This entry is part of the report \"%(report)s\" (%(state)s): its days can no "
                      "longer be changed.", report=report.display_name,
                      state=dict(report._fields['state'].selection)[report.state].lower())
-        if self.project_id:
-            first, last = start.replace(day=1), end.replace(day=1)
-            invoices = self.project_id.sudo()._mission_all_orders().invoice_ids.filtered(
-                lambda m: m.state != 'cancel' and m.mission_month and first <= m.mission_month <= last)
-            if invoices:
-                return _("This entry has been invoiced (%(invoices)s): its days can no longer be changed.",
-                         invoices=", ".join(self._mission_invoice_label(move) for move in invoices))
+        invoices = self._mission_invoices('posted')
+        if invoices:
+            return _("This entry has been invoiced (%(invoices)s): its days can no longer be changed.",
+                     invoices=", ".join(self._mission_invoice_label(move) for move in invoices))
         return False
+
+    def _mission_invoices(self, state):
+        """Les factures de la mission de la saisie, pour les mois qu'elle couvre, dans l'état donné."""
+        self.ensure_one()
+        start = self.request_date_from
+        if not start or not self.project_id:
+            return self.env['account.move'].sudo()
+        first, last = start.replace(day=1), (self.request_date_to or start).replace(day=1)
+        return self.project_id.sudo()._mission_all_orders().invoice_ids.filtered(
+            lambda m: m.state == state and m.mission_month and first <= m.mission_month <= last)
+
+    def _mission_counted(self):
+        """Ce que chaque saisie apporte aux journées d'une mission : rien tant qu'elle n'est pas validée.
+
+        Retourne ``{id: (signature, brouillons concernés)}``.
+        """
+        result = {}
+        for leave in self:
+            signature = None
+            if leave.state == 'validate' and leave.project_id:
+                signature = (leave.employee_id.id, leave.project_id.id, leave.request_date_from, leave.request_date_to,
+                             leave.mission_duration, leave.request_unit_half, leave.request_unit_hours,
+                             leave.request_hour_from, leave.request_hour_to)
+            drafts = leave._mission_invoices('draft') if signature else self.env['account.move'].sudo()
+            result[leave.id] = (signature, drafts, leave.employee_id.name, leave.request_date_from,
+                                leave.request_date_to)
+        return result
+
+    def _mission_flag_drafts(self, before, after):
+        """Une note sur chaque facture brouillon dont les journées viennent de changer.
+
+        Un brouillon ne verrouille pas les saisies, mais ses quantités ne suivent pas d'elles-mêmes.
+        """
+        changed = {}
+        for key in set(before) | set(after):
+            old = before.get(key, (None,))
+            new = after.get(key, (None,))
+            if old[0] == new[0]:
+                continue
+            for state in (old, new):
+                if state[0] is None:
+                    continue
+                for move in state[1]:
+                    changed.setdefault(move, set()).add((state[2], state[3], state[4]))
+        for move, entries in changed.items():
+            lines = Markup('<br/>').join(
+                _("%(employee)s: from %(start)s to %(end)s", employee=name, start=format_date(self.env, start),
+                  end=format_date(self.env, end or start))
+                for name, start, end in sorted(entries, key=lambda entry: (entry[0] or '', entry[1])))
+            move.sudo().message_post(
+                body=Markup('%s<br/>%s') % (
+                    _("Days of the mission were changed: check the quantities of this draft invoice."), lines),
+                message_type='comment', subtype_xmlid='mail.mt_note')
 
     def _mission_check_unlocked(self):
         for leave in self:
@@ -425,7 +478,10 @@ class HrLeave(models.Model):
 
     def unlink(self):
         self._mission_check_unlocked()
-        return super().unlink()
+        before = self._mission_counted()
+        result = super().unlink()
+        self.browse()._mission_flag_drafts(before, {})
+        return result
 
     @api.constrains('date_from', 'date_to', 'employee_id', 'request_unit_hours', 'request_unit_half')
     def _check_mission_working_day(self):
@@ -457,8 +513,17 @@ class HrLeave(models.Model):
                 project_id = vals.get('project_id', record.project_id.id)
                 if project_id and record.holiday_status_id != activity_type:
                     super(HrLeave, record).write({'holiday_status_id': activity_type.id})
-        if self.env.context.get(INTERNAL_KEY) != INTERNAL and any(f in vals for f in self.MISSION_LOCK_FIELDS):
+        internal = self.env.context.get(INTERNAL_KEY) == INTERNAL
+        if not internal and any(f in vals for f in self.MISSION_LOCK_FIELDS):
             self.filtered(lambda leave: leave.state not in ('refuse', 'cancel'))._mission_check_unlocked()
+        if internal or not any(f in vals for f in self.MISSION_LOCK_FIELDS + ('state',)):
+            return self._mission_write(vals)
+        before = self._mission_counted()
+        result = self._mission_write(vals)
+        self._mission_flag_drafts(before, self._mission_counted())
+        return result
+
+    def _mission_write(self, vals):
         if 'request_date_from' in vals or 'request_date_to' in vals:
             result = True
             for leave in self:

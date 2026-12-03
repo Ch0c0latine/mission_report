@@ -5410,3 +5410,15 @@ msgstr "brouillon de %(month)s"
 #: code:addons/mission_report/models/hr_leave.py:0
 msgid "draft %(ref)s, %(month)s"
 msgstr "brouillon %(ref)s, %(month)s"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "%(employee)s: from %(start)s to %(end)s"
+msgstr "%(employee)s : du %(start)s au %(end)s"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "Days of the mission were changed: check the quantities of this draft invoice."
+msgstr "Des journées de la mission ont changé : vérifiez les quantités de cette facture brouillon."

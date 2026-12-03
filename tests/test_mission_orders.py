@@ -212,8 +212,8 @@ class TestMissionOrders(TestSaleDelivery):
             leave.unlink()
         self.assertEqual(leave.state, 'validate')
 
-    def test_a_draft_invoice_locks_the_days_and_says_so(self):
-        """A draft invoice has no number yet: the lock still answers, instead of failing."""
+    def test_a_draft_invoice_does_not_lock_the_days_and_is_flagged(self):
+        """A draft invoice leaves the entries free and gets a note; once posted, it locks them."""
         leave = self.env['hr.leave'].search([('project_id', '=', self.project_a.id), ('state', '=', 'validate')], limit=1)
         orders = self.project_a._mission_all_orders()
         self.assertTrue(orders)
@@ -224,14 +224,22 @@ class TestMissionOrders(TestSaleDelivery):
                                          'sale_line_ids': [(4, orders[0].order_line[0].id)]})]})
         self.assertIn(move, orders.invoice_ids)
         self.assertFalse(move.name and move.name != '/')
-        reason = leave._mission_lock_reason()
-        self.assertTrue(reason)
-        self.assertIn("brouillon de", reason)  # the class reads the French texts
-        with self.assertRaises(UserError):
-            leave.unlink()
+        self.assertFalse(leave._mission_lock_reason())
+        self.assertEqual(leave._mission_invoices('draft'), move)
+        notes = move.message_ids
+        leave.write({'state': 'refuse'})
+        flagged = move.message_ids - notes
+        self.assertEqual(len(flagged), 1, "the draft is told that its days changed")
+        self.assertIn(leave.employee_id.name, flagged.body)
+        leave.write({'state': 'confirm'})
+        self.assertEqual(len(move.message_ids - notes), 1, "an entry not validated counts for nothing")
+        leave.action_approve()
+        self.assertEqual(len(move.message_ids - notes), 2)
         move.action_post()
         move.mission_month = leave.request_date_from.replace(day=1)  # posting reads the month from today
         self.assertIn(move.name, leave._mission_lock_reason())
+        with self.assertRaises(UserError):
+            leave.unlink()
 
     def test_a_period_without_working_day_is_refused(self):
         with self.assertRaisesRegex(ValidationError, 'aucun jour travaillé'):
