@@ -5422,3 +5422,21 @@ msgstr "%(employee)s : du %(start)s au %(end)s"
 #: code:addons/mission_report/models/hr_leave.py:0
 msgid "Days of the mission were changed: check the quantities of this draft invoice."
 msgstr "Des journées de la mission ont changé : vérifiez les quantités de cette facture brouillon."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/igd.py:0
+msgid "The draft meal allowance of %s was removed: a meal is claimed at actual cost that day."
+msgstr "L'indemnité repas en brouillon du %s a été retirée : un repas est remboursé au réel ce jour-là."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/igd.py:0
+msgid "A meal is claimed at actual cost on %(date)s (%(name)s): the meal allowance of that day cannot be submitted or approved. Delete or refuse it."
+msgstr "Un repas au réel existe le %(date)s (%(name)s) : l'indemnité repas de ce jour ne peut être ni soumise ni approuvée. Supprimez-la ou refusez-la."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/igd.py:0
+msgid "A meal allowance is submitted or approved on %s: refuse it before this meal claimed at actual cost."
+msgstr "Une indemnité repas est soumise ou approuvée le %s : refusez-la avant ce repas au réel."

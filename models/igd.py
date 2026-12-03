@@ -23,7 +23,7 @@ from markupsafe import Markup, escape
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare, float_is_zero, float_round
+from odoo.tools import float_compare, float_is_zero, float_round, format_date
 from odoo.tools.misc import format_amount
 from odoo.tools.safe_eval import safe_eval
 
@@ -258,13 +258,72 @@ class HrExpense(models.Model):
     def create(self, vals_list):
         expenses = super().create(vals_list)
         expenses._igd_not_reinvoiced()
+        expenses._igd_give_way()
+        expenses._igd_check_one_meal()
         return expenses
 
     def write(self, vals):
         result = super().write(vals)
         if 'product_id' in vals and 'reinvoice_mode' not in vals:
             self._igd_not_reinvoiced()
+        moved = {'product_id', 'date', 'employee_id'} & set(vals)
+        if moved:
+            self._igd_give_way()
+        if moved or vals.get('approval_state') in ('submitted', 'approved'):
+            self._igd_check_one_meal()
         return result
+
+    # Un repas par jour : au réel ou à l'indemnité, jamais les deux. La génération écarte déjà les
+    # jours de repas au réel ; le repas saisi après elle, ou une indemnité saisie à la main, sont
+    # tenus ici.
+
+    def _igd_same_day(self, products, states=None):
+        """Les dépenses du même salarié, le même jour, dans ces articles (refusées exclues)."""
+        self.ensure_one()
+        domain = [('employee_id', '=', self.employee_id.id), ('date', '=', self.date),
+                  ('product_id', 'in', products.ids), ('id', '!=', self.id), ('state', '!=', 'refused')]
+        if states:
+            domain.append(('state', 'in', states))
+        return self.env['hr.expense'].sudo().search(domain)
+
+    def _igd_real_meals_only(self):
+        """Les repas au réel parmi ces dépenses."""
+        return self.sudo().filtered(
+            lambda e: e.date and e.employee_id and e.state != 'refused'
+            and e.product_id in e.company_id.igd_real_meal_product_ids)
+
+    def _igd_give_way(self):
+        """Un repas au réel arrive un jour qui a une indemnité repas générée et encore en brouillon :
+        l'indemnité est retirée, et le repas le dit."""
+        for meal in self._igd_real_meals_only():
+            allowance = meal.company_id.igd_meal_product_id
+            if not allowance:
+                continue
+            drafts = meal._igd_same_day(allowance, ('draft',)).filtered('igd_generated')
+            if drafts:
+                drafts.unlink()
+                meal.message_post(
+                    body=_("The draft meal allowance of %s was removed: a meal is claimed at actual cost that day.",
+                           format_date(self.env, meal.date)),
+                    message_type='comment', subtype_xmlid='mail.mt_note')
+
+    def _igd_check_one_meal(self):
+        """Ni indemnité repas ni repas au réel ne se soumet ou s'approuve quand l'autre tient le jour."""
+        for expense in self.sudo().filtered(lambda e: e.state in ('submitted', 'approved') and e.date):
+            company = expense.company_id
+            allowance, reals = company.igd_meal_product_id, company.igd_real_meal_product_ids
+            if allowance and expense.product_id == allowance:
+                meals = expense._igd_same_day(reals) if reals else expense.browse()
+                if meals:
+                    raise UserError(_(
+                        "A meal is claimed at actual cost on %(date)s (%(name)s): the meal allowance of that day "
+                        "cannot be submitted or approved. Delete or refuse it.",
+                        date=format_date(self.env, expense.date), name=meals[0].name))
+            elif allowance and expense.product_id in reals:
+                if expense._igd_same_day(allowance, ('submitted', 'approved')):
+                    raise UserError(_(
+                        "A meal allowance is submitted or approved on %s: refuse it before this meal claimed at "
+                        "actual cost.", format_date(self.env, expense.date)))
 
     def _igd_not_reinvoiced(self):
         """Une IGD (barème Urssaf) n'est jamais refacturée : « Non » plutôt que « À décider ».

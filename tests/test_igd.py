@@ -3,6 +3,8 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 from datetime import date
 
+from odoo.exceptions import UserError
+
 from .test_sale_delivery import TestSaleDelivery
 
 
@@ -124,6 +126,42 @@ class TestIgd(TestSaleDelivery):
         meals = self._generated().filtered(lambda e: e.product_id == self.meal)
         self.assertNotIn(date(2031, 5, 5), meals.mapped('date'))
         self.assertEqual(len(meals), 2)
+
+    def _real_meal(self, day, **values):
+        return self.env['hr.expense'].create(dict({
+            'name': 'Déjeuner', 'employee_id': self.employee.id, 'product_id': self.real_meal.id,
+            'date': day, 'total_amount_currency': 20.0}, **values))
+
+    def test_a_real_meal_entered_later_takes_the_draft_meal_allowance_away(self):
+        meals = self._generated().filtered(lambda e: e.product_id == self.meal)
+        day = meals[0].date
+        others = self._generated().filtered(lambda e: e.product_id != self.meal)
+        meal = self._real_meal(day)
+        left = self.env['hr.expense'].search([('employee_id', '=', self.employee.id), ('product_id', '=', self.meal.id),
+                                              ('date', '=', day)])
+        self.assertFalse(left, "the meal allowance of that day is gone")
+        self.assertEqual(others.exists(), others, "the lodging allowances stay")
+        self.assertIn("a été retirée", " ".join(meal.message_ids.mapped('body')))
+
+    def test_a_meal_allowance_is_not_approved_on_a_day_with_a_real_meal(self):
+        day = date(2031, 5, 5)
+        self._real_meal(day)
+        allowance = self.env['hr.expense'].create({
+            'name': 'IGD à la main', 'employee_id': self.employee.id, 'product_id': self.meal.id, 'date': day})
+        for state in ('submitted', 'approved'):
+            with self.assertRaisesRegex(UserError, 'repas au réel'):
+                allowance.write({'approval_state': state})
+
+    def test_a_real_meal_is_not_approved_over_an_approved_meal_allowance(self):
+        day = date(2031, 5, 6)
+        allowance = self.env['hr.expense'].create({
+            'name': 'IGD à la main', 'employee_id': self.employee.id, 'product_id': self.meal.id, 'date': day})
+        allowance.write({'approval_state': 'approved'})
+        meal = self._real_meal(day)
+        with self.assertRaisesRegex(UserError, 'indemnité repas'):
+            meal.write({'approval_state': 'submitted'})
+        allowance.write({'approval_state': 'refused'})
+        meal.write({'approval_state': 'submitted'})
 
     def test_generating_again_replaces_the_drafts(self):
         first = self._generated()
