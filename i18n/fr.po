@@ -5463,3 +5463,15 @@ msgstr "La saisie compte une demi-journée, le matin ou l'après-midi."
 #: model:ir.model.fields,field_description:mission_report.field_hr_leave__mission_half_allowed
 msgid "Mission Half Allowed"
 msgstr "Demi-journée autorisée"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_product_product__mission_hourly
+#: model:ir.model.fields,field_description:mission_report.field_product_template__mission_hourly
+msgid "Billed by the hour, apart"
+msgstr "Facturée à l'heure, à part"
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_product_product__mission_hourly
+#: model:ir.model.fields,help:mission_report.field_product_template__mission_hourly
+msgid "Service billed in hours on a mission order billed per day: the days and half days of the reports never go to its line. Its delivered quantity (the hours of remote assistance, for instance) is entered by hand on the line. It shows in hours (\"1 h\") on the quote."
+msgstr "Prestation facturée en heures sur une affaire au jour : les journées et demi-journées des comptes rendus n'y vont jamais. Sa quantité livrée (les heures d'assistance à distance, par exemple) se saisit à la main sur la ligne. Elle s'affiche en heures (« 1 h ») au devis."

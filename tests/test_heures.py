@@ -230,6 +230,35 @@ class TestHeures(TransactionCase):
         self.assertEqual(order.order_line.filtered('mission_day_line'), order.order_line)
         self.assertEqual(self.env['mission.margin']._day_lines(order), day_line)
 
+    def test_une_ligne_a_l_heure_sur_une_affaire_au_jour(self):
+        """Assistance à distance facturée à l'heure : les journées ne vont pas sur sa ligne, qui s'affiche « 1 h »."""
+        half = self.env['product.product'].create({
+            'name': 'Demi-journée', 'type': 'service', 'list_price': 450.0, 'invoice_policy': 'delivery',
+            'mission_half_day': True})
+        hourly = self.env['product.product'].create({
+            'name': 'Assistance à distance', 'type': 'service', 'list_price': 130.0, 'invoice_policy': 'delivery',
+            'mission_hourly': True})
+        project = self._project('Mission Heure', self.client_d)
+        order = self._order(project, 'day', [(10.0, 700.0, None)], confirm=False, mission_half_days=True)
+        order.order_line = [Command.create({'product_id': half.id, 'product_uom_qty': 1.0}),
+                            Command.create({'product_id': hourly.id, 'product_uom_qty': 1.0})]
+        order.action_confirm()
+        order.project_id = project
+        self._entry(project, '2031-05-05')
+        self._entry(project, '2031-05-06', mission_duration='half',
+                    request_date_from_period='am', request_date_to_period='am')
+        self._validate(self._report('2031-05-01'))
+        day_line, half_line, hour_line = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        self.assertFalse(hour_line.mission_day_line, "the hourly line is not a days line")
+        self.assertEqual(hour_line.qty_delivered, 0.0, "no day goes to the hourly line")
+        self.assertEqual((day_line.qty_delivered, half_line.qty_delivered), (1.0, 1.0))
+        self.assertFalse(order.mission_unit_warning)
+        self.assertRegex(day_line.mission_quantity_label(), r"^10 \w+$")
+        self.assertEqual(half_line.mission_quantity_label(), "1", "the quantity alone for a half day")
+        self.assertEqual(hour_line.mission_quantity_label(), "1 h")
+        hour_line.qty_delivered = 3.0  # hours entered by hand
+        self.assertEqual(hour_line.qty_delivered, 3.0)
+
     def test_formulaire_d_une_demi_journee_au_jour(self):
         def new_form(day):
             return Form(self.env['hr.leave'].with_context(

@@ -289,11 +289,11 @@ class SaleOrderLine(models.Model):
         help="Line of one month of the phase: the validated days of this period go to it.")
     mission_period_end = fields.Date(string="End of period")
 
-    @api.depends('display_type', 'is_service', 'product_id.can_be_expensed')
+    @api.depends('display_type', 'is_service', 'product_id.can_be_expensed', 'product_id.mission_hourly')
     def _compute_mission_day_line(self):
         for line in self:
             line.mission_day_line = not line.display_type and line.is_service \
-                and not line.product_id.can_be_expensed
+                and not line.product_id.can_be_expensed and not line.product_id.mission_hourly
 
     @api.constrains('mission_period_start', 'mission_period_end')
     def _check_mission_period(self):
@@ -359,6 +359,10 @@ class SaleOrderLine(models.Model):
         """« 22 jours » pour des lignes de journées (leur total), « 22 heures » pour une affaire
         à l'heure, sinon la quantité et son unité."""
         quantity = sum(self.mapped('product_uom_qty'))
+        if self and all(line.product_id.mission_hourly and not line.display_type for line in self):
+            return "%s h" % number(quantity)  # remote assistance billed by the hour, apart from the days
+        if self and all(line.mission_day_line and line.product_id.mission_half_day for line in self):
+            return number(quantity)  # half days: the quantity alone, the product says "half day"
         if self and all(self.mapped('mission_day_line')):
             return "%s %s" % (number(quantity), self[:1].order_id.mission_unit_label(plural=quantity >= 2))
         return ("%s %s" % (number(quantity), self[:1].product_uom_id.name or "")).strip()

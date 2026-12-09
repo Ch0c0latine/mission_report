@@ -45,6 +45,11 @@ class ProductTemplate(models.Model):
         help="Service with a price of its own for half a day: on a mission order billed per day with "
              "half days, each half day delivers one unit of it, instead of half a unit of the first "
              "service of the order.")
+    mission_hourly = fields.Boolean(
+        string="Billed by the hour, apart",
+        help="Service billed in hours on a mission order billed per day: the days and half days of the "
+             "reports never go to its line. Its delivered quantity (the hours of remote assistance, for "
+             "instance) is entered by hand on the line. It shows in hours (\"1 h\") on the quote.")
 
 
 class SaleOrder(models.Model):
