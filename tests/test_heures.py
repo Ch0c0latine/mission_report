@@ -259,6 +259,80 @@ class TestHeures(TransactionCase):
         hour_line.qty_delivered = 3.0  # hours entered by hand
         self.assertEqual(hour_line.qty_delivered, 3.0)
 
+    def _hourly_product(self, **vals):
+        return self.env['product.product'].create(dict({
+            'name': 'Assistance à distance', 'type': 'service', 'list_price': 130.0, 'invoice_policy': 'delivery',
+            'mission_hourly': True}, **vals))
+
+    def test_ligne_a_l_heure_cas_limites(self):
+        hourly = self._hourly_product()
+        project = self._project('Mission Heure 2', self.client_d)
+        order = self._order(project, 'day', [(5.0, 700.0, None)], confirm=False)
+        order.order_line = [Command.create({'product_id': hourly.id, 'product_uom_qty': 2.0}),
+                            Command.create({'display_type': 'line_note', 'name': 'Une note'})]
+        order.action_confirm()
+        order.project_id = project
+        day_line, hour_line, note = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        # a note is no days line and no hourly line; an hourly line is not a days line
+        self.assertEqual((day_line.mission_day_line, hour_line.mission_day_line, note.mission_day_line),
+                         (True, False, False))
+        # days entered, report validated: only the days line moves, the hourly line keeps its hand-made quantity
+        hour_line.qty_delivered = 1.5
+        self._entry(project, '2031-05-05', '2031-05-07')
+        self._validate(self._report('2031-05-01'))
+        self.assertEqual((day_line.qty_delivered, hour_line.qty_delivered), (3.0, 1.5))
+        # validating again, or resetting the report, never touches the hourly line
+        self.env['mission.activity.report']._sale_sync_delivered([project.id])
+        self.assertEqual(hour_line.qty_delivered, 1.5)
+        # the label: a mix of hourly and day lines falls back to a plain quantity, never "h"
+        mixed = day_line | hour_line
+        self.assertFalse(mixed.mission_quantity_label().endswith(" h"))
+        # fractions and thousands
+        hour_line.product_uom_qty = 2.5
+        self.assertEqual(hour_line.mission_quantity_label(), "2,5 h")
+        hour_line.product_uom_qty = 1500.0
+        self.assertEqual(hour_line.mission_quantity_label(), "1 500 h")
+
+    def test_ligne_a_l_heure_facturee_sur_la_quantite_livree(self):
+        hourly = self._hourly_product()
+        project = self._project('Mission Heure 3', self.client_d)
+        order = self._order(project, 'day', [(5.0, 700.0, None)], confirm=False)
+        order.order_line = [Command.create({'product_id': hourly.id, 'product_uom_qty': 4.0})]
+        order.action_confirm()
+        order.project_id = project
+        hour_line = order.order_line.filtered(lambda l: l.product_id == hourly)
+        hour_line.qty_delivered = 3.0
+        invoice = order._create_invoices()
+        lines = invoice.invoice_line_ids
+        self.assertEqual(lines.mapped('quantity'), [3.0], "only the hours delivered are invoiced")
+        self.assertEqual(lines.product_id, hourly)
+
+    def test_la_case_a_l_heure_change_le_calcul(self):
+        product = self.env['product.product'].create({
+            'name': 'Prestation mixte', 'type': 'service', 'list_price': 100.0, 'invoice_policy': 'delivery'})
+        project = self._project('Mission Heure 4', self.client_d)
+        order = self._order(project, 'day', [(5.0, 700.0, None)], confirm=False)
+        order.order_line = [Command.create({'product_id': product.id, 'product_uom_qty': 1.0})]
+        line = order.order_line.sorted(lambda l: (l.sequence, l.id))[-1]
+        self.assertTrue(line.mission_day_line)
+        product.mission_hourly = True
+        self.assertFalse(line.mission_day_line, "the flag is read at once")
+        product.mission_hourly = False
+        self.assertTrue(line.mission_day_line)
+
+    def test_ligne_a_l_heure_sur_une_affaire_a_l_heure(self):
+        hourly = self._hourly_product()
+        project = self._project('Mission Heure 5', self.client_d)
+        order = self._order(project, 'hour', [(40.0, 80.0, self.hour)], confirm=False)
+        order.order_line = [Command.create({'product_id': hourly.id, 'product_uom_qty': 2.0})]
+        order.action_confirm()
+        order.project_id = project
+        main, apart = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        self.assertTrue(main.mission_day_line)
+        self.assertFalse(apart.mission_day_line)
+        self.assertFalse(order.mission_unit_warning)
+        self.assertEqual(apart.mission_quantity_label(), "2 h")
+
     def test_formulaire_d_une_demi_journee_au_jour(self):
         def new_form(day):
             return Form(self.env['hr.leave'].with_context(
