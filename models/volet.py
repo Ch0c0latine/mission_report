@@ -307,15 +307,6 @@ class SaleOrderLine(models.Model):
                     and line.mission_period_end < line.mission_period_start:
                 raise ValidationError(_("The end of the period of the line \"%s\" precedes its start.", line.name))
 
-    def write(self, vals):
-        # A delivered quantity typed by a person on a days line is kept: the synchronisation sets
-        # its own with the context key below and never overwrites a line flagged by hand.
-        if 'qty_delivered' in vals and 'mission_qty_manual' not in vals \
-                and not self.env.context.get('mission_sync_delivered'):
-            self.filtered('mission_day_line').with_context(mission_sync_delivered=True) \
-                .write({'mission_qty_manual': True})
-        return super().write(vals)
-
     @api.model_create_multi
     def create(self, vals_list):
         """Une ligne de journées dont le libellé donne la période, sans les champs : ils la prennent."""
@@ -342,6 +333,13 @@ class SaleOrderLine(models.Model):
                         "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
                         "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
                         line=line.name, invoiced=line.qty_invoiced))
+=======
+        # A delivered quantity typed by a person on a days line is kept: the synchronisation sets
+        # its own with the context key below and never overwrites a line flagged by hand.
+        if 'qty_delivered' in vals and 'mission_qty_manual' not in vals \
+                and not self.env.context.get('mission_sync_delivered'):
+            self.filtered('mission_day_line').with_context(mission_sync_delivered=True) \
+                .write({'mission_qty_manual': True})
         by_name = 'name' in vals and not ('mission_period_start' in vals or 'mission_period_end' in vals)
         by_period = ('mission_period_start' in vals or 'mission_period_end' in vals) and 'name' not in vals
         result = super().write(vals)
