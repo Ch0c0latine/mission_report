@@ -1131,7 +1131,7 @@ class ResCompany(models.Model):
         string="Fixed and indirect costs", digits=(16, 3), default=0.10,
         help="Share of the pay and charges: administration, premises, IT, insurance...")
     mission_overhead_daily = fields.Monetary(
-        string="Structure cost per day worked", default=83.0, currency_field='currency_id',
+        string="Structure cost per day worked", default=0.0, currency_field='currency_id',
         help="Real structure cost 2025-2026: 83 EUR a day; 52 EUR a day if the missions of Yves cover his pay; 141 EUR a day if he has no mission (current pay). See GreenEngine/Rentabilite.")
     mission_commission_threshold_rate = fields.Float(
         string="Commission threshold (margin %)", default=0.20,
