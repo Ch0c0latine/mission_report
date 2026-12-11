@@ -376,11 +376,17 @@ class MissionActivityReport(models.Model):
             entry_hours = None
             day = max(entry.request_date_from, date_from)
             while day <= min(entry.request_date_to, date_to):
-                if not is_working(day):
+                # Des heures que la société compte toutes (hors horaire) valent aussi un samedi ou
+                # un jour férié : sinon elles seraient saisies, puis jamais facturées.
+                off_day = not is_working(day)
+                if off_day and not (entry.project_id and entry._mission_counts_all_hours()):
                     day += timedelta(days=1)
                     continue
                 if entry.project_id:
                     unit = unit_of(entry.project_id, day)
+                    if off_day and unit != 'hour':
+                        day += timedelta(days=1)
+                        continue
                     value = per_day
                     if unit == 'hour':
                         if entry_hours is None:
@@ -408,7 +414,8 @@ class MissionActivityReport(models.Model):
 
         def finish(line):
             # Working days without an entry hold 0, as on a paper report.
-            values = [round(line['values'].get(day.day, 0.0), 2) if is_working(day) else None
+            values = [round(line['values'].get(day.day, 0.0), 2)
+                      if is_working(day) or line['values'].get(day.day) else None
                       for day in days]
             line['values'] = values
             line['total'] = round(sum(value for value in values if value), 2)
