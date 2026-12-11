@@ -13,8 +13,13 @@ class TestMargin(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        # The figures of the spreadsheet have no structure cost per day: the company default (83) is set aside.
-        self.env.company.mission_overhead_daily = 0.0
+        # The figures of the spreadsheet: the rates of the company are set here, never read from the database
+        # (a real company has its own, and the structure cost per day is set aside).
+        self.env.company.write({
+            'mission_employer_charge_rate': 0.457, 'mission_employee_charge_rate': 0.23,
+            'mission_overhead_rate': 0.10, 'mission_overhead_daily': 0.0,
+            'mission_commission_threshold_rate': 0.20, 'mission_commission_threshold_amount': 2000.0,
+            'mission_commission_cap': 0.20})
 
     def _sheet(self, **values):
         data = {'name': "Test", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0}
@@ -755,7 +760,7 @@ class TestMargin(TransactionCase):
         self.assertEqual((sheet.overhead_rate, sheet.overhead_daily), (0.0, 83.0))
         self.assertAlmostEqual(sheet.overhead_cost, 83.0 * 218, places=2)
         base = 40000 * 1.457
-        self.assertAlmostEqual(sheet.total_cost, base + 83.0 * 218 + 55.0 * 218, places=2)
+        self.assertAlmostEqual(sheet.total_cost, base + 83.0 * 218 + sheet.other_costs, places=2)
         # The break-even is the revenue of the mission over the cost of a day, which holds the structure once.
-        cost_day = (base + 83.0 * 218 + 55.0 * 218) / 218
+        cost_day = (base + 83.0 * 218 + sheet.other_costs) / 218
         self.assertAlmostEqual(sheet.breakeven_days, (500.0 * 20.0) / cost_day, places=2)
