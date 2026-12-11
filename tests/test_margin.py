@@ -3,11 +3,23 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 """Margin calculation: the figures of the spreadsheet it replaces (consultant at 40 000 € + 55 € a day)."""
 from odoo.tests.common import TransactionCase, tagged
+
+from .test_independence import _migration
 from odoo.exceptions import AccessError
 
 
 @tagged('post_install', '-at_install', 'mission_report')
 class TestMargin(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        # The figures of the spreadsheet: the rates of the company are set here, never read from the database
+        # (a real company has its own, and the structure cost per day is set aside).
+        self.env.company.write({
+            'mission_employer_charge_rate': 0.457, 'mission_employee_charge_rate': 0.23,
+            'mission_overhead_rate': 0.10, 'mission_overhead_daily': 0.0,
+            'mission_commission_threshold_rate': 0.20, 'mission_commission_threshold_amount': 2000.0,
+            'mission_commission_cap': 0.20})
 
     def _sheet(self, **values):
         data = {'name': "Test", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0}
@@ -684,3 +696,71 @@ class TestMargin(TransactionCase):
         mine.action_generate_months() if mine.start_date else None
         self.assertEqual(self.env['mission.margin.month'].with_user(other).search_count(
             [('margin_id', 'in', (sheet | mine).ids)]), 0)
+
+    def test_the_structure_cost_per_day_worked_adds_to_the_overhead(self):
+        self.env.company.mission_overhead_daily = 83.0
+        sheet = self._sheet()
+        self.assertEqual(sheet.overhead_daily, 83.0)
+        base = 40000 * 1.457
+        self.assertAlmostEqual(sheet.overhead_cost, base * 0.10 + 83.0 * 218, places=2)
+        self.assertAlmostEqual(sheet.loaded_cost, base + base * 0.10 + 83.0 * 218, places=2)
+        self.assertAlmostEqual(sheet.total_cost, 76298.0 + 83.0 * 218, places=2)
+        parts = {part['key']: part['value'] for part in sheet.breakdown['segments']}
+        self.assertAlmostEqual(parts['overhead'], (base * 0.10 + 83.0 * 218) / 12, places=2)
+        self.assertAlmostEqual(sum(parts.values()), sheet.revenue / 12, places=2)
+        # The break-even follows: the price pays fewer days of work when each day costs more.
+        free = self.env['mission.margin'].create({
+            'name': "Without", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0,
+            'overhead_daily': 0.0, 'mission_days': 20.0, 'duration_months': 2.0})
+        loaded = self.env['mission.margin'].create({
+            'name': "With", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0,
+            'overhead_daily': 83.0, 'mission_days': 20.0, 'duration_months': 2.0})
+        self.assertLess(loaded.breakeven_days, free.breakeven_days)
+
+    def test_the_structure_cost_per_day_weighs_on_a_freelance_too(self):
+        self.env.company.mission_overhead_daily = 83.0
+        sheet = self._sheet(cost_origin='freelance', freelance_daily_rate=400.0, gross_salary=0.0,
+                            daily_cost_worked=0.0)
+        self.assertAlmostEqual(sheet.overhead_cost, 400.0 * 218 * 0.10 + 83.0 * 218, places=2)
+
+    def test_a_sheet_already_made_keeps_its_structure_cost(self):
+        old = self._sheet()
+        self.assertEqual(old.overhead_daily, 0.0)
+        before = old.total_cost
+        self.env.company.mission_overhead_daily = 83.0
+        self.assertEqual(old.overhead_daily, 0.0)
+        self.assertAlmostEqual(old.total_cost, before, places=2)
+        self.assertEqual(self._sheet().overhead_daily, 83.0)
+        field = self.env['mission.margin'].fields_get(['overhead_daily'], attributes=['readonly'])
+        self.assertTrue(field['overhead_daily']['readonly'])
+
+    def test_the_migration_replaces_the_percentage_by_the_day_cost_without_counting_twice(self):
+        company = self.env.company
+        other = self.env['res.company'].create({'name': "Autre société"})
+        company.write({'mission_overhead_rate': 0.10, 'mission_overhead_daily': 0.0})
+        other.write({'mission_overhead_rate': 0.10, 'mission_overhead_daily': 0.0})
+        main = self.env.ref('base.main_company')
+        self.env.flush_all()
+        _migration('19.0.2.36.0', 'post-migrate.py').migrate(self.env.cr, '19.0.2.35.0')
+        main.invalidate_recordset()
+        other.invalidate_recordset()
+        self.assertEqual((main.mission_overhead_daily, main.mission_overhead_rate), (83.0, 0.0))
+        self.assertEqual((other.mission_overhead_daily, other.mission_overhead_rate), (0.0, 0.10),
+                         "another company is left alone")
+        # Run again: a daily cost already set is not touched.
+        main.mission_overhead_daily = 90.0
+        _migration('19.0.2.36.0', 'post-migrate.py').migrate(self.env.cr, '19.0.2.35.0')
+        main.invalidate_recordset()
+        self.assertEqual(main.mission_overhead_daily, 90.0)
+        # The sheet of the main company counts the structure once: the day cost, no percentage on top.
+        main.mission_overhead_daily = 83.0
+        sheet = self.env['mission.margin'].with_company(main).create({
+            'name': "Once", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0,
+            'mission_days': 20.0, 'duration_months': 2.0, 'company_id': main.id})
+        self.assertEqual((sheet.overhead_rate, sheet.overhead_daily), (0.0, 83.0))
+        self.assertAlmostEqual(sheet.overhead_cost, 83.0 * 218, places=2)
+        base = 40000 * 1.457
+        self.assertAlmostEqual(sheet.total_cost, base + 83.0 * 218 + sheet.other_costs, places=2)
+        # The break-even is the revenue of the mission over the cost of a day, which holds the structure once.
+        cost_day = (base + 83.0 * 218 + sheet.other_costs) / 218
+        self.assertEqual(sheet.breakeven_days, round((500.0 * 20.0) / cost_day, 1), "the field is rounded to a tenth")

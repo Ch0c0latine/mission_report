@@ -56,6 +56,10 @@
                                     <field name="mission_overhead_rate" widget="percentage"/>
                                 </div>
                                 <div class="row">
+                                    <label for="mission_overhead_daily" class="col-lg-4 o_light_label"/>
+                                    <field name="mission_overhead_daily"/>
+                                </div>
+                                <div class="row">
                                     <label for="mission_salary_min" class="col-lg-4 o_light_label"/>
                                     <field name="mission_salary_min"/>
                                 </div>
