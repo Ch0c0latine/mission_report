@@ -284,6 +284,11 @@ class SaleOrderLine(models.Model):
         string="Days line", compute='_compute_mission_day_line',
         help="Service counted in days: no re-invoiced expenses, no section or note. The "
              "validated days of the reports make the delivered quantity.")
+    mission_qty_manual = fields.Boolean(
+        string="Quantity set by hand", copy=False,
+        help="The delivered quantity of this days line was corrected by hand (a day offered, a flat fee). "
+             "The nightly synchronisation and the validation of the reports leave it alone. "
+             "Untick it to give the line back to the validated days.")
     mission_period_start = fields.Date(
         string="Start of period",
         help="Line of one month of the phase: the validated days of this period go to it.")
@@ -328,6 +333,12 @@ class SaleOrderLine(models.Model):
                         "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
                         "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
                         line=line.name, invoiced=line.qty_invoiced))
+        # A delivered quantity typed by a person on a days line is kept: the synchronisation sets
+        # its own with the context key below and never overwrites a line flagged by hand.
+        if 'qty_delivered' in vals and 'mission_qty_manual' not in vals \
+                and not self.env.context.get('mission_sync_delivered'):
+            self.filtered('mission_day_line').with_context(mission_sync_delivered=True) \
+                .write({'mission_qty_manual': True})
         by_name = 'name' in vals and not ('mission_period_start' in vals or 'mission_period_end' in vals)
         by_period = ('mission_period_start' in vals or 'mission_period_end' in vals) and 'name' not in vals
         result = super().write(vals)

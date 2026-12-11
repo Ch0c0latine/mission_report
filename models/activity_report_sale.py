@@ -143,10 +143,12 @@ class MissionActivityReport(models.Model):
                     delivered[line] += share
             for line in lines:
                 share = delivered[line]
+                if line.mission_qty_manual:
+                    continue  # corrected by hand: a day offered, a flat fee
                 if float_compare(line.qty_delivered, share, precision_digits=2):
                     try:
                         with self.env.cr.savepoint():
-                            line.write({'qty_delivered': share})
+                            line.with_context(mission_sync_delivered=True).write({'qty_delivered': share})
                     except Exception:  # noqa: BLE001 - never block a validation
                         _logger.warning("Could not set the delivered days of %s", line.display_name,
                                         exc_info=True)

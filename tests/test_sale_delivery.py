@@ -91,3 +91,18 @@ class TestSaleDelivery(TransactionCase):
         self._validate(other)
         self.assertEqual(self.line.qty_delivered, 12.0)
         self.assertEqual(self.line.qty_to_invoice, 3.0)
+
+    def test_a_quantity_corrected_by_hand_is_kept_by_the_nightly_synchronisation(self):
+        """A day offered: the line keeps the quantity a person typed, the cron and the validation leave it."""
+        self._validate(self.report)
+        self.assertEqual(self.line.qty_delivered, 9.0)
+        self.assertFalse(self.line.mission_qty_manual)
+        self.line.write({'qty_delivered': 8.0})  # one day offered, as the form does
+        self.assertTrue(self.line.mission_qty_manual)
+        self.env['mission.activity.report']._cron_sale_sync_delivered()
+        self.assertEqual(self.line.qty_delivered, 8.0)
+        # Unticked, the line goes back to the validated days.
+        self.line.mission_qty_manual = False
+        self.env['mission.activity.report']._cron_sale_sync_delivered()
+        self.assertEqual(self.line.qty_delivered, 9.0)
+        self.assertFalse(self.line.mission_qty_manual, "the synchronisation does not flag the line")

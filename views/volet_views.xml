@@ -17,6 +17,7 @@
             <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="after">
                 <field name="mission_period_start" optional="hide"/>
                 <field name="mission_period_end" optional="hide"/>
+                <field name="mission_qty_manual" optional="hide"/>
             </xpath>
             <xpath expr="//page[@name='order_lines']" position="after">
                 <page string="Service" name="mission_prestation">
