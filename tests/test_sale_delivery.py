@@ -97,7 +97,7 @@ class TestSaleDelivery(TransactionCase):
         self._validate(self.report)
         self.assertEqual(self.line.qty_delivered, 9.0)
         self.assertFalse(self.line.mission_qty_manual)
-        self.line.qty_delivered = 8.0  # one day offered
+        self.line.write({'qty_delivered': 8.0})  # one day offered, as the form does
         self.assertTrue(self.line.mission_qty_manual)
         self.env['mission.activity.report']._cron_sale_sync_delivered()
         self.assertEqual(self.line.qty_delivered, 8.0)
