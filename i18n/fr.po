@@ -5495,3 +5495,25 @@ msgid ""
 "The delivered quantity of the hourly line \"%(line)s\" is the total since the start of the order: %(invoiced)s hours are already invoiced, so it cannot go below that."
 msgstr ""
 "La quantité livrée de la ligne à l'heure « %(line)s » est le total depuis le début de la commande : %(invoiced)s heures sont déjà facturées, elle ne peut pas être inférieure."
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_margin__overhead_daily
+#: model:ir.model.fields,field_description:mission_report.field_res_company__mission_overhead_daily
+#: model:ir.model.fields,field_description:mission_report.field_res_config_settings__mission_overhead_daily
+msgid "Structure cost per day worked"
+msgstr "Coût de structure par jour travaillé"
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_mission_margin__overhead_daily
+msgid ""
+"Fixed and indirect costs of the structure for each day worked, on top of the share of the pay and charges: it weighs on an employee and on a freelance alike. Set for the company in the Settings and copied here when the sheet is made."
+msgstr ""
+"Charges fixes et indirectes de la structure pour chaque jour travaillé, en plus de la part de la paie et des charges : elles pèsent autant sur un salarié que sur un freelance. Réglées pour la société dans les paramètres et copiées ici à la création de la fiche."
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_res_company__mission_overhead_daily
+#: model:ir.model.fields,help:mission_report.field_res_config_settings__mission_overhead_daily
+msgid ""
+"Real structure cost 2025-2026: 83 EUR a day; 52 EUR a day if the missions of Yves cover his pay; 141 EUR a day if he has no mission (current pay). See GreenEngine/Rentabilite."
+msgstr ""
+"Structure réelle 2025-2026 : 83 €/j ; 52 €/j si les missions d'Yves couvrent sa rémunération ; 141 €/j s'il n'a pas de mission (rémunération actuelle). Voir GreenEngine/Rentabilite."

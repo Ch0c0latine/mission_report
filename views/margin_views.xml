@@ -320,6 +320,7 @@
                                            invisible="cost_origin != 'employee'"/>
                                     <field name="payslip_monthly_cost" invisible="cost_origin != 'employee'"/>
                                     <field name="overhead_rate" widget="percentage" class="o_margin_pct text-muted"/>
+                                    <field name="overhead_daily"/>
                                     <field name="base_cost"/>
                                     <field name="overhead_cost"/>
                                     <field name="loaded_cost"/>

@@ -104,6 +104,11 @@ class MissionMargin(models.Model):
         help="Administrative charges (payroll, HR), premises, IT equipment, software, professional "
              "insurance and other indirect costs, as a share of the pay and charges. Set for the company "
              "in the Settings.")
+    overhead_daily = fields.Monetary(
+        string="Structure cost per day worked", readonly=True, copy=True, default=0.0,
+        help="Fixed and indirect costs of the structure for each day worked, on top of the share of the pay "
+             "and charges: it weighs on an employee and on a freelance alike. Set for the company in the "
+             "Settings and copied here when the sheet is made.")
     payslip_monthly_cost = fields.Monetary(
         string="Monthly total cost (payslip)",
         help="When filled, replaces the salary and the employer charges: the total cost of the "
@@ -371,7 +376,7 @@ class MissionMargin(models.Model):
 
     @api.depends(
         'cost_origin', 'gross_salary', 'paid_leave_days', 'rtt_days', 'weekend_days', 'public_holidays',
-        'employer_charge_rate', 'overhead_rate', 'payslip_monthly_cost', 'freelance_daily_rate',
+        'employer_charge_rate', 'overhead_rate', 'overhead_daily', 'payslip_monthly_cost', 'freelance_daily_rate',
         'other_worked_daily', 'daily_cost_calendar', 'daily_cost_worked', 'fixed_monthly_amount', 'mileage_monthly',
         'expenses_monthly', 'training_yearly', 'ppe_yearly', 'equipment_yearly', 'other_yearly', 'daily_rate',
         'rebilled_daily', 'rebilled_monthly', 'duration_months', 'mission_days', 'billing_mode', 'employee_charge_rate',
@@ -393,7 +398,7 @@ class MissionMargin(models.Model):
                 base = m.payslip_monthly_cost * 12
             else:
                 base = 0.0 if freelance else m.gross_salary * (1 + m.employer_charge_rate)
-            overhead = base * m.overhead_rate
+            overhead = base * m.overhead_rate + m.overhead_daily * days
             # A freelance bills his expenses in his daily rate: no allowances, no amounts agreed with him.
             allowances = 0.0 if freelance else m._igd_year()
             igd = allowances / days if days else 0.0
@@ -531,6 +536,7 @@ class MissionMargin(models.Model):
                 ('employer_charge_rate', 'mission_employer_charge_rate'),
                 ('employee_charge_rate', 'mission_employee_charge_rate'),
                 ('overhead_rate', 'mission_overhead_rate'),
+                ('overhead_daily', 'mission_overhead_daily'),
                 ('commission_threshold_rate', 'mission_commission_threshold_rate'),
                 ('commission_threshold_amount', 'mission_commission_threshold_amount')):
             if name in fields_list and 'default_' + name not in self.env.context:
@@ -621,7 +627,7 @@ class MissionMargin(models.Model):
     #: the inputs that change the cost of a day: the daily rate follows them while a margin is wanted.
     COST_FIELDS = (
         'cost_origin', 'gross_salary', 'paid_leave_days', 'rtt_days', 'weekend_days', 'public_holidays',
-        'employer_charge_rate', 'overhead_rate', 'payslip_monthly_cost', 'freelance_daily_rate',
+        'employer_charge_rate', 'overhead_rate', 'overhead_daily', 'payslip_monthly_cost', 'freelance_daily_rate',
         'other_worked_daily', 'daily_cost_calendar', 'daily_cost_worked', 'fixed_monthly_amount', 'mileage_monthly',
         'expenses_monthly', 'training_yearly', 'ppe_yearly', 'equipment_yearly', 'other_yearly', 'rebilled_daily',
         'rebilled_monthly', 'duration_months', 'igd_lodging', 'igd_lunch', 'igd_dinner', 'igd_expat',
@@ -1096,6 +1102,7 @@ class ResConfigSettings(models.TransientModel):
     mission_employer_charge_rate = fields.Float(related='company_id.mission_employer_charge_rate', readonly=False)
     mission_employee_charge_rate = fields.Float(related='company_id.mission_employee_charge_rate', readonly=False)
     mission_overhead_rate = fields.Float(related='company_id.mission_overhead_rate', readonly=False)
+    mission_overhead_daily = fields.Monetary(related='company_id.mission_overhead_daily', readonly=False)
     mission_commission_threshold_rate = fields.Float(
         related='company_id.mission_commission_threshold_rate', readonly=False)
     mission_commission_threshold_amount = fields.Monetary(
@@ -1123,6 +1130,9 @@ class ResCompany(models.Model):
     mission_overhead_rate = fields.Float(
         string="Fixed and indirect costs", digits=(16, 3), default=0.10,
         help="Share of the pay and charges: administration, premises, IT, insurance...")
+    mission_overhead_daily = fields.Monetary(
+        string="Structure cost per day worked", default=83.0, currency_field='currency_id',
+        help="Real structure cost 2025-2026: 83 EUR a day; 52 EUR a day if the missions of Yves cover his pay; 141 EUR a day if he has no mission (current pay). See GreenEngine/Rentabilite.")
     mission_commission_threshold_rate = fields.Float(
         string="Commission threshold (margin %)", default=0.20,
         help="A commission is due when the margin is over this share of the billing...")
