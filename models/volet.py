@@ -25,7 +25,7 @@ from markupsafe import Markup, escape
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import is_html_empty
+from odoo.tools import float_compare, is_html_empty
 from odoo.tools.misc import format_amount
 
 from .activity_report import INTERNAL, INTERNAL_KEY
@@ -301,6 +301,19 @@ class SaleOrderLine(models.Model):
             if line.mission_period_start and line.mission_period_end \
                     and line.mission_period_end < line.mission_period_start:
                 raise ValidationError(_("The end of the period of the line \"%s\" precedes its start.", line.name))
+
+    def write(self, vals):
+        # The delivered quantity of an hourly line is typed by hand and is a running total: Odoo
+        # invoices the difference with what was invoiced. Typing the hours of the month alone would
+        # give a negative quantity on the next invoice, so it is refused.
+        if 'qty_delivered' in vals and not self.env.context.get('mission_sync_delivered'):
+            for line in self.filtered(lambda l: l.product_id.mission_hourly):
+                if float_compare(vals['qty_delivered'], line.qty_invoiced, precision_digits=2) < 0:
+                    raise ValidationError(_(
+                        "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
+                        "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
+                        line=line.name, invoiced=line.qty_invoiced))
+        return super().write(vals)
 
     @api.model_create_multi
     def create(self, vals_list):
