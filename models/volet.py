@@ -333,7 +333,6 @@ class SaleOrderLine(models.Model):
                         "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
                         "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
                         line=line.name, invoiced=line.qty_invoiced))
-=======
         # A delivered quantity typed by a person on a days line is kept: the synchronisation sets
         # its own with the context key below and never overwrites a line flagged by hand.
         if 'qty_delivered' in vals and 'mission_qty_manual' not in vals \
