@@ -302,19 +302,6 @@ class SaleOrderLine(models.Model):
                     and line.mission_period_end < line.mission_period_start:
                 raise ValidationError(_("The end of the period of the line \"%s\" precedes its start.", line.name))
 
-    def write(self, vals):
-        # The delivered quantity of an hourly line is typed by hand and is a running total: Odoo
-        # invoices the difference with what was invoiced. Typing the hours of the month alone would
-        # give a negative quantity on the next invoice, so it is refused.
-        if 'qty_delivered' in vals and not self.env.context.get('mission_sync_delivered'):
-            for line in self.filtered(lambda l: l.product_id.mission_hourly):
-                if float_compare(vals['qty_delivered'], line.qty_invoiced, precision_digits=2) < 0:
-                    raise ValidationError(_(
-                        "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
-                        "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
-                        line=line.name, invoiced=line.qty_invoiced))
-        return super().write(vals)
-
     @api.model_create_multi
     def create(self, vals_list):
         """Une ligne de journées dont le libellé donne la période, sans les champs : ils la prennent."""
@@ -331,6 +318,16 @@ class SaleOrderLine(models.Model):
 
         Changer l'un met l'autre à jour (un libellé qui n'en donne aucune laisse la période).
         """
+        # The delivered quantity of an hourly line is typed by hand and is a running total: Odoo
+        # invoices the difference with what was invoiced. Typing the hours of the month alone would
+        # give a negative quantity on the next invoice, so it is refused.
+        if 'qty_delivered' in vals and not self.env.context.get('mission_sync_delivered'):
+            for line in self.filtered(lambda l: l.product_id.mission_hourly):
+                if float_compare(vals['qty_delivered'], line.qty_invoiced, precision_digits=2) < 0:
+                    raise ValidationError(_(
+                        "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
+                        "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
+                        line=line.name, invoiced=line.qty_invoiced))
         by_name = 'name' in vals and not ('mission_period_start' in vals or 'mission_period_end' in vals)
         by_period = ('mission_period_start' in vals or 'mission_period_end' in vals) and 'name' not in vals
         result = super().write(vals)
