@@ -25,7 +25,7 @@ from markupsafe import Markup, escape
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import is_html_empty
+from odoo.tools import float_compare, is_html_empty
 from odoo.tools.misc import format_amount
 
 from .activity_report import INTERNAL, INTERNAL_KEY
@@ -318,6 +318,16 @@ class SaleOrderLine(models.Model):
 
         Changer l'un met l'autre à jour (un libellé qui n'en donne aucune laisse la période).
         """
+        # The delivered quantity of an hourly line is typed by hand and is a running total: Odoo
+        # invoices the difference with what was invoiced. Typing the hours of the month alone would
+        # give a negative quantity on the next invoice, so it is refused.
+        if 'qty_delivered' in vals and not self.env.context.get('mission_sync_delivered'):
+            for line in self.filtered(lambda l: l.product_id.mission_hourly):
+                if float_compare(vals['qty_delivered'], line.qty_invoiced, precision_digits=2) < 0:
+                    raise ValidationError(_(
+                        "The delivered quantity of the hourly line \"%(line)s\" is the total since the start "
+                        "of the order: %(invoiced)s hours are already invoiced, so it cannot go below that.",
+                        line=line.name, invoiced=line.qty_invoiced))
         by_name = 'name' in vals and not ('mission_period_start' in vals or 'mission_period_end' in vals)
         by_period = ('mission_period_start' in vals or 'mission_period_end' in vals) and 'name' not in vals
         result = super().write(vals)

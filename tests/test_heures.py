@@ -624,3 +624,20 @@ class TestHeures(TransactionCase):
         self.assertEqual(lines[0]['values'][self._index('2031-05-10')], 3.0)
         self._validate(report)
         self.assertEqual(self.order_h.order_line.qty_delivered, 3.0, "and in the delivered quantity")
+    def test_hourly_delivered_quantity_cannot_go_below_what_is_invoiced(self):
+        """The hours typed are a running total: the hours of the month alone would invoice a negative quantity."""
+        hourly = self._hourly_product()
+        project = self._project('Mission Heure 6', self.client_d)
+        order = self._order(project, 'day', [(5.0, 700.0, None)], confirm=False)
+        order.order_line = [Command.create({'product_id': hourly.id, 'product_uom_qty': 10.0})]
+        order.action_confirm()
+        order.project_id = project
+        hour_line = order.order_line.filtered(lambda l: l.product_id == hourly)
+        hour_line.qty_delivered = 5.0
+        order._create_invoices().action_post()
+        self.assertEqual(hour_line.qty_invoiced, 5.0)
+        with self.assertRaises(ValidationError):
+            hour_line.qty_delivered = 3.0  # the hours of the month, not the total
+        self.assertEqual(hour_line.qty_delivered, 5.0)
+        hour_line.qty_delivered = 8.0  # the total: 3 more hours
+        self.assertEqual(hour_line.qty_to_invoice, 3.0)
