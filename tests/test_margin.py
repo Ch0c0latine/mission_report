@@ -708,14 +708,14 @@ class TestMargin(TransactionCase):
         parts = {part['key']: part['value'] for part in sheet.breakdown['segments']}
         self.assertAlmostEqual(parts['overhead'], (base * 0.10 + 83.0 * 218) / 12, places=2)
         self.assertAlmostEqual(sum(parts.values()), sheet.revenue / 12, places=2)
-        # The break-even follows: more days are needed to cover a heavier cost.
+        # The break-even follows: the price pays fewer days of work when each day costs more.
         free = self.env['mission.margin'].create({
             'name': "Without", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0,
             'overhead_daily': 0.0, 'mission_days': 20.0, 'duration_months': 2.0})
         loaded = self.env['mission.margin'].create({
             'name': "With", 'gross_salary': 40000.0, 'daily_cost_worked': 55.0, 'daily_rate': 500.0,
             'overhead_daily': 83.0, 'mission_days': 20.0, 'duration_months': 2.0})
-        self.assertGreater(loaded.breakeven_days, free.breakeven_days)
+        self.assertLess(loaded.breakeven_days, free.breakeven_days)
 
     def test_the_structure_cost_per_day_weighs_on_a_freelance_too(self):
         self.env.company.mission_overhead_daily = 83.0
@@ -763,4 +763,4 @@ class TestMargin(TransactionCase):
         self.assertAlmostEqual(sheet.total_cost, base + 83.0 * 218 + sheet.other_costs, places=2)
         # The break-even is the revenue of the mission over the cost of a day, which holds the structure once.
         cost_day = (base + 83.0 * 218 + sheet.other_costs) / 218
-        self.assertAlmostEqual(sheet.breakeven_days, (500.0 * 20.0) / cost_day, places=2)
+        self.assertEqual(sheet.breakeven_days, round((500.0 * 20.0) / cost_day, 1), "the field is rounded to a tenth")
