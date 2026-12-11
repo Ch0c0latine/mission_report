@@ -1350,6 +1350,18 @@ msgid "Days line"
 msgstr "Ligne de journées"
 
 #. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_sale_order_line__mission_qty_manual
+msgid "Quantity set by hand"
+msgstr "Quantité fixée à la main"
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_sale_order_line__mission_qty_manual
+msgid ""
+"The delivered quantity of this days line was corrected by hand (a day offered, a flat fee). The nightly synchronisation and the validation of the reports leave it alone. Untick it to give the line back to the validated days."
+msgstr ""
+"La quantité livrée de cette ligne de journées a été corrigée à la main (un jour offert, un forfait). La synchronisation de nuit et la validation des comptes rendus n'y touchent pas. Décochez-la pour rendre la ligne aux jours validés."
+
+#. module: mission_report
 #: model:ir.model.fields,field_description:mission_report.field_mission_margin__mission_days_total
 msgid "Days of the mission"
 msgstr "Jours de la mission"
