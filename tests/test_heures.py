@@ -611,3 +611,16 @@ class TestHeures(TransactionCase):
         report = self._report('2031-05-01')
         self.assertEqual([(line['unit'], line['total']) for line in report._get_report_data()['missions']],
                          [('day', 2.0)])
+
+    def test_heures_un_samedi_comptees_et_facturees(self):
+        """Des heures hors horaire, que la société compte, valent aussi un samedi : elles sont facturées."""
+        self.company.mission_hours_outside_schedule = True
+        self._entry(self.project_h, '2031-05-10', mission_duration='hours',
+                    request_hour_from=9.0, request_hour_to=12.0)
+        report = self._report('2031-05-01')
+        lines = report._get_report_data()['missions']
+        self.assertEqual([(line['project'], line['unit'], line['total']) for line in lines],
+                         [('Mission H', 'hour', 3.0)], "the hours of Saturday appear in the report")
+        self.assertEqual(lines[0]['values'][self._index('2031-05-10')], 3.0)
+        self._validate(report)
+        self.assertEqual(self.order_h.order_line.qty_delivered, 3.0, "and in the delivered quantity")
