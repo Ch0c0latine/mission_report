@@ -1,0 +1,105 @@
+# Tests of the module on a fresh database: Odoo 19.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  odoo:
+    name: odoo (${{ matrix.setup }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # minimal: installation of the module alone on a new database; full: tests with Sales, projects, a chart of accounts and French translations.
+        setup: [full, minimal]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Odoo version
+        id: version
+        run: |
+          echo "odoo=19.0" >> "$GITHUB_OUTPUT"; echo "name=19.0" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          path: addons/mission_report
+
+      - uses: actions/checkout@v4
+        with:
+          repository: odoo/odoo
+          ref: ${{ steps.version.outputs.odoo }}
+          path: odoo
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: odoo/requirements.txt
+
+      - name: System packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libldap2-dev libsasl2-dev libpq-dev
+
+      - name: Python packages
+        run: |
+          pip install -q wheel
+          pip install -q -r odoo/requirements.txt
+          pip install -q phonenumbers openpyxl
+
+      - name: Database with Sales and a chart of accounts
+        if: matrix.setup == 'full'
+        run: |
+          # The invoicing tests need Sales, a chart of accounts and a sales journal: without them they skip or fail.
+          args="-d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo --addons-path=odoo/addons,odoo/odoo/addons,addons"
+          python odoo/odoo-bin $args -i base --stop-after-init --log-level=warn
+          python odoo/odoo-bin $args -i sale_management,sale_project --stop-after-init --log-level=warn
+          # The generic chart of accounts is loaded explicitly: it gives the company its sales journal.
+          echo "env['account.chart.template'].try_loading('generic_coa', company=env.company, install_demo=False); env.cr.commit(); print('SALE JOURNALS', env['account.journal'].search_count([('type', '=', 'sale')]))" | python odoo/odoo-bin shell $args --log-level=warn
+
+      - name: Installation on a fresh database
+        if: matrix.setup == 'minimal'
+        run: |
+          # The module alone on a new database: it must install without error (tests need a chart of accounts and
+          # French translations, they run in the full job).
+          python odoo/odoo-bin -d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo \
+            --addons-path=odoo/addons,odoo/odoo/addons,addons -i mission_report --stop-after-init --log-level=warn > install.log 2>&1 || { tail -60 install.log; exit 1; }
+          if grep -E " (ERROR|CRITICAL) " install.log; then tail -60 install.log; exit 1; fi
+          cp install.log tests.log
+
+      - name: Tests
+        if: matrix.setup == 'full'
+        run: |
+          python odoo/odoo-bin -d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo \
+            --addons-path=odoo/addons,odoo/odoo/addons,addons -i mission_report \
+            --load-language fr_FR --test-enable --test-tags /mission_report --stop-after-init --log-level=test --logfile=tests.log || true
+          grep -E "tests when loading" tests.log | tail -1
+          if grep -E "odoo\.tests\.result: .*[1-9][0-9]* failed|[1-9][0-9]* error\(s\)| FAIL: | ERROR: " tests.log; then
+            grep -E -A70 " FAIL: | ERROR: " tests.log | grep -vE "^\s+\^" | head -500
+            exit 1
+          fi
+          grep -qE "tests when loading" tests.log || { tail -60 tests.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-log-${{ steps.version.outputs.name }}-${{ matrix.setup }}
+          path: tests.log
