@@ -36,3 +36,5 @@ class TestTranslations(TransactionCase):
         self.assertEqual(sources.get("Analysis"), "Analyse")
         menu = self.env.ref('hr_holidays.menu_hr_holidays_dashboard').with_context(lang='en_US')
         self.assertEqual(menu.name, "Overview")
+        action = self.env.ref('hr_holidays.action_hr_holidays_dashboard').with_context(lang='en_US')
+        self.assertEqual(action.name, "Overview")

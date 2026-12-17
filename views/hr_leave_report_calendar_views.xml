@@ -107,7 +107,7 @@
     <!-- Nom de l'action : c'est lui qui s'affiche dans le fil d'Ariane, pas le
          libellé du menu. -->
     <record id="hr_holidays.action_hr_holidays_dashboard" model="ir.actions.act_window">
-        <field name="name">Vue d'ensemble</field>
+        <field name="name">Overview</field>
         <!-- Ni « Approuvé » ni « En attente de validation » d'office : tout s'affiche, l'équipe
              et l'année restent choisies. -->
         <field name="context">{'hide_employee_name': 1, 'search_default_my_team': 1, 'search_default_current_year': 1}</field>
