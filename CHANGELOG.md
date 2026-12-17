@@ -3,7 +3,9 @@
 ## 19.0.2.38.2 - 2026-12-18
 
 - Odoo Apps Store page: manifest summary and description, `static/description/index.html` with screenshots,
-  banner, README. No change to the module code.
+  banner, README.
+- The title of the Overview action (shown in the breadcrumb) has an English source text too, with its French
+  translation; before, it showed "Vue d'ensemble" in every language on a new database.
 
 ## 19.0.2.38.1 - 2026-12-18
 

@@ -5539,6 +5539,7 @@ msgid "%s flat fees"
 msgstr "%s forfaits"
 
 #. module: mission_report
+#: model:ir.actions.act_window,name:hr_holidays.action_hr_holidays_dashboard
 #: model:ir.ui.menu,name:hr_holidays.menu_hr_holidays_dashboard
 msgid "Overview"
 msgstr "Vue d'ensemble"
