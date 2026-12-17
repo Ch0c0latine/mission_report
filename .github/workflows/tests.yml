@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # minimal: installation of the module alone on a new database; full: tests with Sales, projects, a French chart and French translations.
+        # minimal: installation of the module alone on a new database; full: tests with Sales, projects, a chart of accounts and French translations.
         setup: [full, minimal]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -65,16 +65,15 @@ jobs:
           pip install -q -r odoo/requirements.txt
           pip install -q phonenumbers openpyxl
 
-      - name: Database with Sales and a French chart of accounts
+      - name: Database with Sales and a chart of accounts
         if: matrix.setup == 'full'
         run: |
           # The invoicing tests need Sales, a chart of accounts and a sales journal: without them they skip or fail.
           args="-d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo --addons-path=odoo/addons,odoo/odoo/addons,addons"
           python odoo/odoo-bin $args -i base --stop-after-init --log-level=warn
-          echo "env.company.write({'country_id': env.ref('base.fr').id}); env.cr.commit()" | python odoo/odoo-bin shell $args --log-level=warn
-          python odoo/odoo-bin $args -i sale_management,sale_project,l10n_fr --stop-after-init --log-level=warn
-          # The chart of accounts is loaded explicitly: it gives the company its sales journal.
-          echo "env['account.chart.template'].try_loading('fr', company=env.company, install_demo=False); env.cr.commit(); print('SALE JOURNALS', env['account.journal'].search_count([('type', '=', 'sale')]))" | python odoo/odoo-bin shell $args --log-level=warn
+          python odoo/odoo-bin $args -i sale_management,sale_project --stop-after-init --log-level=warn
+          # The generic chart of accounts is loaded explicitly: it gives the company its sales journal.
+          echo "env['account.chart.template'].try_loading('generic_coa', company=env.company, install_demo=False); env.cr.commit(); print('SALE JOURNALS', env['account.journal'].search_count([('type', '=', 'sale')]))" | python odoo/odoo-bin shell $args --log-level=warn
 
       - name: Installation on a fresh database
         if: matrix.setup == 'minimal'
