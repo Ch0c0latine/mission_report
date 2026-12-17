@@ -3,12 +3,19 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 {
     'name': 'Mission Activity Reports',
-    'version': '19.0.2.38.1',
-    'summary': 'Activity and mission reports by project based on leaves logic',
+    'version': '19.0.2.38.2',
+    'summary': 'Monthly activity report (CRA) by mission: timesheet alternative, days delivered on sales orders, invoice by delivered days, margin and long-distance allowances',
     'description': """
-        Module mission_report adapting hr_holidays logic for activity and mission reporting by project.
+Mission Activity Reports
+========================
+Employees log the days (or hours) worked on each mission in the Time Off calendar.
+A monthly activity report gathers them; once validated, the days become the delivered
+quantity of the sales order lines of the mission, so that invoices follow the days delivered.
+Also: PDF and Excel reports, phases of a mission, long-distance allowances, mission margin.
+Requires the Python package openpyxl. Works with the sibling module expense_scan (optional).
     """,
     'category': 'Human Resources',
+    'images': ['static/description/main_screenshot.png'],
     'author': 'T.T.C. SAS',
     'website': 'https://github.com/Ch0c0latine/mission_report',
     'license': 'LGPL-3',

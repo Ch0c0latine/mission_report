@@ -1,0 +1,163 @@
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="text-center"><img src="banner.png" alt="Mission Activity Reports" style="max-width:100%;"/></div>
+        <h2 class="oe_slogan" style="color:#875A7B;">Mission Activity Reports</h2>
+        <h3 class="oe_slogan">Monthly activity report (CRA) by mission: a timesheet alternative.<br/>Log the days worked on each mission.<br/>
+            Validate the month, deliver the days on the order, invoice.</h3>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <p class="text-center">For consulting and service companies that bill by the day or by the hour. People enter
+                their days on a mission in the Time Off calendar, a monthly activity report gathers them, the manager
+                validates it, and the validated days become the delivered quantity of the sales order line of the
+                mission. No quantity is typed by hand: the next invoice takes the days delivered since the last one.</p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center">How it works</h3>
+            <div class="row">
+                <div class="col-md-3 text-center">
+                    <h4>1. Enter</h4>
+                    <p>A click on a day, or a drag over several days, in the calendar creates an entry on a mission:
+                        full days, half days or hours. Time off goes in the same calendar.</p>
+                </div>
+                <div class="col-md-3 text-center">
+                    <h4>2. Report</h4>
+                    <p>A monthly report per employee shows the missions and the time off day by day, against the working
+                        days and the public holidays. The employee submits it.</p>
+                </div>
+                <div class="col-md-3 text-center">
+                    <h4>3. Validate</h4>
+                    <p>The manager validates. The figures are frozen, and the days go to the order lines of the missions.
+                        A report sent back to draft takes its days back.</p>
+                </div>
+                <div class="col-md-3 text-center">
+                    <h4>4. Invoice</h4>
+                    <p>The invoice carries the days delivered. The sending e-mail names the month and joins the order and
+                        the client report.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center">What it does</h3>
+            <ul>
+                <li><b>Entries on missions</b>: the missions offered are the projects on which the employee has a task and
+                    that are active on the dates. An employee corrects or deletes their own free entries.</li>
+                <li><b>Overview</b>: a yearly view of the entries, the entries of a day on hover, a click on a month title
+                    opens the month. The presence badge of an employee says "On a mission" instead of "On leave".</li>
+                <li><b>Monthly activity report</b>: one per employee and month; draft, submitted, validated. The working
+                    days with neither a mission nor a time off entry are counted before validation, so that a month is not
+                    invoiced incomplete by mistake. A comment and a note per day are printed under the table.</li>
+                <li><b>Two PDF reports</b>: the internal one (missions and time off) and the client one (the missions of one
+                    client only).</li>
+                <li><b>Excel on your own workbook</b>: lay out the template in Excel or LibreOffice (logo, colours, rows),
+                    upload it, and the report fills it, one column per day.</li>
+                <li><b>Reminders</b>: once the month is over, the employee gets a task to submit the report, and the manager
+                    a task to validate it. The company chooses the day of the month.</li>
+                <li><b>Days delivered on the order</b>: the validated days feed the delivered quantity of the service lines
+                    of the mission. A daily task recomputes them for every validated report.</li>
+                <li><b>Per day or per hour</b>, order by order. Half days for the orders that accept them, with an optional
+                    service of its own for the half day. A flat-fee line takes no days from the reports.</li>
+                <li><b>Phases of a mission</b>: orders that follow one another on the same project, each with its dates
+                    (no overlap). Days and re-invoiced expenses go to the order whose period holds their date. The
+                    <i>New phase</i> button copies an order on new dates, with one day line per month, worked out from the
+                    working days of the people on the mission.</li>
+                <li><b>Invoices</b>: the month billed is deduced from the dates (and can be changed); it replaces the month
+                    tokens in the labels, and the sending e-mail lists the days done by each person.</li>
+                <li><b>Long-distance allowances (IGD)</b>: an average monthly amount agreed on a mission, visible to
+                    administrators only, generates the lodging then meal allowances as expenses, up to the amount, with
+                    catch-up of earlier months. The scale is a table of the company.</li>
+                <li><b>Profitability of a mission</b>: the validated days at the daily cost of each person, the IGD and the
+                    expenses not re-invoiced are added to the costs of the project's profitability panel, for the people
+                    allowed to see them.</li>
+                <li><b>Margin calculation</b> before the order exists: the margin per day, per month and over the mission,
+                    for the sales people and managers; the project and the quote are created from the sheet.</li>
+                <li><b>French public holidays</b> of a year in one click (Alsace-Moselle as an option).</li>
+                <li><b>Works with expense_scan</b>, without needing it: see below.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center">In pictures</h3>
+            <h4 class="text-center mt32">1. The year at a glance</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_overview.png" alt="Yearly overview of the mission entries of two consultants" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">2. The monthly report, with the days still missing</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_report.png" alt="Monthly activity report with missions by day and a warning about days without entry" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">3. Excel on your own workbook</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_template.png" alt="Template of the Excel export of the monthly report" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">4. Days delivered on the order</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_delivered.png" alt="Sales order line with the delivered days of the validated report" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">5. The service description, printed on the quote</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_service_tab.png" alt="Service tab of a sales order" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">6. A new phase in one click</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_phase_dialog.png" alt="New phase dialog with one day line per month" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">7. The month concerned, on the invoice</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_invoice.png" alt="Draft invoice with the month concerned" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">8. Long-distance allowances, generated and explained</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_igd_result.png" alt="Result of the generation of the long-distance allowances of a month" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">9. Margin calculation before the order</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_margin.png" alt="Margin calculation sheet of a mission" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <h4 class="text-center mt32">10. Presence badge</h4>
+            <div class="text-center mt16 mb16"><img src="screenshot_badge.png" alt="Employees kanban with the mission presence badge" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
+            <p class="text-center text-muted">Screenshots use fictitious data. Some menu names appear in French in the English interface.</p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center">Requirements and limits</h3>
+            <ul>
+                <li>Odoo 19 apps: Time Off, Project, Sales (<code>sale_project</code>) and Expenses; they are installed with the module.</li>
+                <li>Python package <code>openpyxl</code> (Excel export and templates): declared in the manifest, to install on the server (<code>pip install openpyxl</code>).</li>
+                <li>Built in France: the public holidays are the French ones, the allowance scale is the French one (URSSAF),
+                    and the invoice labels use French month tokens. The interface is in English and French.</li>
+                <li>Known limit: the module assumes a product invoiced on delivered quantities ("Based on delivered quantities").
+                    With a product invoiced on ordered quantities, the invoice does not follow the days delivered.</li>
+                <li>Mission entries need no approval: the validation is the one of the monthly report.</li>
+                <li>Enter the public holidays of the year first (<i>Configuration &gt; Generate French public holidays</i>),
+                    otherwise they count as worked days; a warning says so.</li>
+                <li>The margin calculation and the rates (charges, commissions) start at zero: set them per company in the Settings.</li>
+                <li>Not for Odoo Online (a Python package to install).</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center">Works with expense_scan</h3>
+            <p class="text-center">expense_scan is a sibling module from the same publisher. It is optional: installed, the invoice e-mail
+                also carries the Excel table of the re-invoiced expenses and their receipts, and the allowances are created as not re-invoiced.
+                Without it, nothing changes. <a href="https://apps.odoo.com/apps/modules/browse?search=expense_scan">Find expense_scan in the Odoo Apps store</a>.</p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12 text-center">
+            <h3>Free module, LGPL-3</h3>
+            <p>Published by T.T.C. SAS. The source is open. Support and questions:
+                <a href="mailto:ttc@green-engine.eu">ttc@green-engine.eu</a>.</p>
+        </div>
+    </div>
+</section>

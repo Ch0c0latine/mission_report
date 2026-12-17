@@ -1,5 +1,21 @@
-# mission_report
-Odoo module for Mission Report and leave management - daily Timesheet management with calendar view, monthly reports and client deliverables
+# Mission Activity Reports (mission_report)
+
+Odoo 19 module for consulting and service companies: monthly activity report (CRA) by mission, a timesheet
+alternative. People log the days (or hours) worked on each mission in the Time Off calendar, a monthly report
+gathers them, and once validated the days become the delivered quantity of the sales order lines, so that the
+invoices follow the days delivered. Also PDF and Excel reports, phases of a mission, long-distance allowances
+(IGD) and a mission margin calculation.
+
+Technical name: `mission_report`. License: LGPL-3. Publisher: T.T.C. SAS. Support: ttc@green-engine.eu.
+The page of the Odoo Apps store is `static/description/index.html`.
+
+## Requirements and limits
+
+- Odoo 19; the Odoo apps Time Off, Project, Sales (`sale_project`) and Expenses (installed with the module).
+- Python package `openpyxl` (declared in the manifest): `pip install openpyxl`.
+- Built in France (public holidays, URSSAF allowance scale, French month tokens in invoice labels).
+- Known limit: the module assumes a product invoiced on delivered quantities.
+- Optional sibling module `expense_scan` (same publisher): see Installation below.
 
 ## Installation
 
