@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 T.T.C. SAS
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0). -->
+<odoo>
+    <!-- Vue Formulaire : réorganisation et renommage des champs et libellés -->
+    <record id="hr_leave_view_form_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.form.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_form"/>
+        <field name="arch" type="xml">
+            <!-- Titre du formulaire -->
+            <xpath expr="//form" position="attributes">
+                <attribute name="string">Activity entry</attribute>
+            </xpath>
+
+            <!-- Bascule rapide Mission / Congé, tout en haut du formulaire, avant tout le reste
+                 (Mission = valeur par défaut). Boutons radio : contrairement à boolean_toggle, ça
+                 n'enregistre pas instantanément au clic (ce qui entrait en course avec la mise à
+                 jour de Mission/Congé et déclenchait l'erreur de validation). -->
+            <xpath expr="//div[@name='title']" position="before">
+                <field name="entry_type" widget="radio" options="{'horizontal': true}" nolabel="1" class="mb-2"/>
+            </xpath>
+
+            <!-- Mission (+ Client dérivé), visible seulement en mode Mission. Limitée aux projets
+                 ayant au moins une tâche assignée à l'employé de la saisie. -->
+            <xpath expr="//field[@name='holiday_status_id']" position="before">
+                <field name="employee_id" position="move"/>
+                <field name="available_project_ids" invisible="1"/>
+                <field name="project_id" string="Mission" invisible="entry_type != 'mission'"
+                       domain="[('id', 'in', available_project_ids)]"/>
+                <field name="partner_id" string="Client" invisible="entry_type != 'mission' or not project_id"/>
+                <!-- Mission facturée à l'heure : la durée de la saisie, en heures. Journée entière par
+                     défaut ; la demi-journée et les heures font paraître les champs d'Odoo
+                     (matin / après-midi, heures de début et de fin). -->
+                <field name="mission_hourly" invisible="1"/>
+                <field name="mission_duration" widget="radio" options="{'horizontal': true}"
+                       invisible="entry_type != 'mission' or not mission_hourly"
+                       readonly="state not in ('confirm', False)"/>
+                <field name="mission_half_allowed" invisible="1"/>
+                <field name="mission_half" widget="boolean_toggle" options="{'autosave': False}"
+                       invisible="entry_type != 'mission' or not mission_half_allowed"
+                       readonly="state not in ('confirm', False)"/>
+                <div class="text-muted small" colspan="2"
+                     invisible="entry_type != 'mission' or mission_hourly or mission_half_allowed or not project_id">
+                    Mission billed per day: an entry counts whole days. Half days are allowed by the order of the
+                    mission, hours by a billing per hour.
+                </div>
+            </xpath>
+
+            <!-- Congé : renommage + visible seulement en mode Congé -->
+            <xpath expr="//field[@name='holiday_status_id']" position="attributes">
+                <attribute name="string">Time off</attribute>
+                <attribute name="invisible">entry_type != 'leave'</attribute>
+            </xpath>
+
+            <!-- Employé : rendu visible, juste sous la bascule Mission / Congé -->
+            <xpath expr="//field[@name='employee_id']" position="attributes">
+                <attribute name="invisible">0</attribute>
+            </xpath>
+
+            <!-- Masque l'en-tête (statut d'approbation, Valider/Refuser) : hors sujet pour ce formulaire
+                 de saisie simple, et source de confusion avec notre propre pied de page. -->
+            <xpath expr="//header" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+
+            <!-- Masque le panneau de résumé/statistiques (colonne de droite) : sans intérêt ici,
+                 et élargit la colonne de gauche restante à toute la largeur.
+                 On le rend invisible au lieu de le supprimer : hr_leave_view_form_dashboard, une
+                 vue primary dérivée de celle-ci, le supprime elle aussi, et son xpath ne trouvait
+                 plus rien si on l'avait déjà retiré (le chargement du module échouait). -->
+            <xpath expr="//div[hasclass('col_right')]" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('col_left')]" position="attributes">
+                <attribute name="class" remove="col-md-6" separator=" "/>
+            </xpath>
+
+            <!-- Une mission en demi-journée : un seul sélecteur, matin ou après-midi, valable pour
+                 chaque jour de la plage ; celui de la dernière date est masqué et suit le premier.
+                 Un congé garde les deux (premier jour l'après-midi, dernier jour le matin). -->
+            <xpath expr="//field[@name='request_date_to_period']" position="attributes">
+                <attribute name="invisible">not request_unit_half or entry_type == 'mission'</attribute>
+            </xpath>
+
+            <!-- Un congé en demi-journées sur plusieurs jours : deux sélecteurs, celui du premier jour
+                 et celui du dernier, que le libellé d'Odoo (« Période de la journée ») ne distingue pas. -->
+            <xpath expr="//label[@for='request_date_from_period']" position="attributes">
+                <attribute name="invisible">not request_unit_half or (entry_type == 'leave' and request_date_from != request_date_to)</attribute>
+            </xpath>
+            <xpath expr="//label[@for='request_date_from_period']" position="after">
+                <label for="request_date_from_period" string="First and last day"
+                       invisible="not request_unit_half or entry_type == 'mission' or request_date_from == request_date_to"/>
+            </xpath>
+
+            <!-- Pas de <footer> ici : on laisse le pied de page natif d'hr_holidays (dont le bouton
+                 Supprimer fonctionne, contrairement à celui qu'on avait reconstruit). Ses libellés
+                 sont renommés via i18n/fr.po. -->
+        </field>
+    </record>
+
+    <!-- Assistant d'annulation (hr.holidays.cancel.leave), ouvert par le bouton "Cancel the entry"
+         quand la saisie est déjà validée. Ses libellés viennent de la vue serveur, donc héritage ;
+         le titre de la fenêtre, lui, vient du _t("Cancel Time Off") de hr_holidays/static/src/views/hooks.js
+         et est déjà renommé par static/src/js/translation_overrides.js. -->
+    <record id="hr_holidays_cancel_leave_form_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.holidays.cancel.leave.form.inherit.mission.report</field>
+        <field name="model">hr.holidays.cancel.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_holidays_cancel_leave_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="attributes">
+                <attribute name="string">Cancel the entry</attribute>
+            </xpath>
+            <xpath expr="//field[@name='reason']" position="attributes">
+                <attribute name="placeholder">Why do you want to cancel this entry?</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_cancel_leave']" position="attributes">
+                <attribute name="string">Cancel the entry</attribute>
+            </xpath>
+            <!-- "Ignorer" laissé tel quel (demandé). -->
+        </field>
+    </record>
+
+    <!-- Cartes des saisies (Management > Saisies) : un lien vers la vue d'ensemble, sur le mois de
+         la saisie, pour la situer parmi les autres et la valider en contexte. -->
+    <record id="hr_leave_view_kanban_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.kanban.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('o_hr_holidays_name')]" position="inside">
+                <a type="object" name="action_mission_show_overview" class="small d-block mt-1">
+                    <i class="fa fa-calendar me-1" role="img" aria-label="Calendar"/>See in the overview
+                </a>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Vue Liste : ajout project_id, modification du nom "Demandes en attente" par "Saisies en attente" et masquage du bouton "Nouveaux congés de groupe" -->
+    <record id="hr_leave_view_tree_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.list.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='employee_id']" position="after">
+                <field name="project_id" string="Mission" optional="show"/>
+                <field name="partner_id" string="Client" optional="hide"/>
+            </xpath>
+            <!-- Un lien par ligne vers la vue d'ensemble, sur le mois de la saisie. -->
+            <xpath expr="//field[@name='state']" position="after">
+                <button name="action_mission_show_overview" type="object" icon="fa-calendar"
+                        title="See in the overview" string="See in the overview"/>
+            </xpath>
+            <!-- La colonne du type de saisie (Activité pour une mission) garde le
+                 libellé du champ : "Type of entry". -->
+            <!-- Hide "Nouveaux congés de groupe" header button -->
+            <xpath expr="//header/button" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Vue Calendrier (celle réellement utilisée par le menu Activité : js_class=time_off_calendar_dashboard,
+         confirmée via l'inspecteur de vue Odoo) : ajout project_id -->
+    <record id="hr_leave_view_calendar_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.calendar.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_dashboard"/>
+        <field name="arch" type="xml">
+            <!-- Titre de la popup de création/édition (dérivé de cet attribut, pas du form) + formulaire
+                 dédié utilisé (au lieu de la popup "dashboard" de hr_holidays qui masque l'en-tête et
+                 duplique le champ Employé) -->
+            <xpath expr="//calendar" position="attributes">
+                <attribute name="string">Activity entry</attribute>
+                <attribute name="form_view_id">%(hr_holidays.hr_leave_view_form)d</attribute>
+            </xpath>
+            <xpath expr="//calendar" position="inside">
+                <field name="project_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Barre de recherche commune à "Mon temps > Mes saisies" et
+         "Management > Saisies" -->
+    <record id="hr_leave_view_search_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.search.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.view_hr_holidays_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="attributes">
+                <attribute name="string">Search an entry</attribute>
+            </xpath>
+            <xpath expr="//filter[@name='my_leaves']" position="attributes">
+                <attribute name="string">My entries</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Noms des actions natives. Le fil d'Ariane et le titre de l'écran les
+         reprennent, et non le libellé du menu : renommer les menuitems dans
+         menu_views.xml ne suffisait donc pas. -->
+    <record id="hr_holidays.hr_leave_action_my" model="ir.actions.act_window">
+        <field name="name">My entries</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No entry yet.
+            </p><p>
+                Record your days of activity per mission here, as well as your time off.
+            </p>
+        </field>
+    </record>
+
+    <record id="hr_holidays.hr_leave_action_action_approve_department" model="ir.actions.act_window">
+        <field name="name">Entries</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No entry to show.
+            </p><p>
+                Follow the activities and the time off entered by your team here.
+            </p>
+        </field>
+    </record>
+</odoo>

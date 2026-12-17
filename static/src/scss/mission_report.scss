@@ -1,0 +1,250 @@
+// Hide "Nouveaux congés de groupe" button in Time Off views control panel
+.o_time_off_calendar_hr_leave_view,
+.o_time_off_calendar {
+    .o_control_panel_main_buttons {
+        > button.btn-secondary,
+        .o_timeoff_buttons + button {
+            display: none !important;
+        }
+    }
+}
+
+// Vue annuelle : le titre d'un mois mène à la vue mensuelle.
+.o_calendar_widget .fc-dayGridYear-view .fc-toolbar-title {
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+// Vue annuelle : un jour férié se distingue d'un week-end (même grisé) par une teinte chaude,
+// un numéro en gras et son nom en infobulle.
+.fc-daygrid-day.o_mission_holiday {
+    background-color: var(--bs-warning-bg-subtle, #fff3cd) !important;
+
+    .fc-daygrid-day-number {
+        font-weight: 600;
+        color: var(--bs-warning-text-emphasis, #664d03);
+    }
+}
+
+// Vue mensuelle : une saisie d'un seul jour (demi-journée, heures) est une barre, posée dans la
+// case selon l'heure ; deux barres de la même personne partagent une ligne.
+.fc-daygrid-event.o_mission_timebar {
+    display: block;
+    height: 14px;
+    line-height: 14px;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-right: 0;
+
+    .fc-time {
+        display: none;
+    }
+}
+.fc-daygrid-event-harness.o_mission_samerow {
+    margin-top: -15px !important;
+}
+
+// Numéros qui mènent à la semaine ou au jour : curseur main et soulignement au survol (sans
+// quoi le curseur de texte laisse croire qu'ils ne se cliquent pas).
+.o_calendar_container {
+    a.fc-daygrid-week-number,
+    .o-fc-week a,
+    .fc-dayGridMonth-view a.fc-daygrid-day-number,
+    .fc-timeGridWeek-view .fc-col-header-cell a {
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+// Vues semaine et jour : colonne et en-tête d'un jour férié teintés comme les cases du mois.
+.fc-timegrid-col.o_mission_holiday,
+.fc-col-header-cell.o_mission_holiday {
+    background-color: var(--bs-warning-bg-subtle, #fff3cd) !important;
+}
+.fc-col-header-cell.o_mission_holiday a {
+    color: var(--bs-warning-text-emphasis, #664d03);
+    font-weight: 600;
+}
+
+
+// Calcul de marge : les pourcentages et les montants à côté d'un texte tiennent dans un champ étroit.
+.o_form_view {
+    .o_field_widget.o_margin_pct {
+        width: 3.3rem !important;
+        max-width: 100%;
+        flex: 0 0 auto;
+    }
+    .o_field_widget.o_margin_amount {
+        width: 6rem !important;
+        flex: 0 0 auto;
+    }
+}
+
+.o_form_view {
+    .o_margin_donut_dot {
+        width: 0.85rem;
+        height: 0.85rem;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    .o_margin_donut_ring {
+        width: 190px;
+        height: 190px;
+        flex: 0 0 auto;
+    }
+    .o_margin_donut_legend {
+        min-width: 18rem;
+        max-width: 34rem;
+    }
+}
+
+// Calcul de marge : les cases des indemnités sur deux colonnes serrées, chacune avec ses jours.
+.o_form_view {
+    .o_margin_checks {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto auto;
+        grid-auto-flow: column;
+        column-gap: 1.5rem;
+        row-gap: 0.4rem;
+        align-items: start;
+    }
+    .o_margin_check {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        column-gap: 0.5rem;
+        row-gap: 0.1rem;
+
+        .o_field_widget {
+            width: auto;
+            min-height: 0;
+            margin: 0;
+        }
+        label {
+            margin: 0;
+        }
+        .o_margin_basis,
+        .o_margin_check_more .o_field_widget {
+            grid-column: 2;
+        }
+        .o_margin_check_more {
+            display: contents;
+        }
+    }
+    .o_field_widget.o_margin_basis {
+        width: auto !important;
+        min-width: 7.5rem;
+        max-width: 100%;
+        font-size: 0.85em;
+    }
+    .o_margin_rate_pick {
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline dotted;
+        white-space: nowrap;
+    }
+}
+
+// La ligne du TJM indicatif tient sur une seule ligne : champs courts, texte réduit.
+.o_form_view .o_margin_indicative {
+    font-size: 0.92em;
+    white-space: nowrap;
+
+    .o_field_widget.o_margin_pct {
+        width: 2.6rem !important;
+    }
+    .o_field_widget.o_margin_amount {
+        width: 4.3rem !important;
+    }
+    .o_field_widget.oe_inline {
+        width: auto;
+    }
+}
+
+// Une ligne de valeurs et de leur unité : tout sur la même ligne de base.
+.o_form_view .o_margin_inline {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 0.35rem;
+
+    .o_field_widget {
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        display: inline-block;
+    }
+}
+
+// Calcul de marge sur téléphone : les résultats restent en vue pendant la saisie, les curseurs se saisissent du doigt,
+// les cases passent sur une seule colonne.
+// Les commissions : trois colonnes qui passent l'une sous l'autre quand la place manque (téléphone compris).
+.o_form_view .o_margin_commissions > .o_inner_group {
+    min-width: 17rem;
+    flex: 1 1 17rem;
+}
+
+.o_form_view .o_margin_stickybar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 1rem;
+    margin: 0;
+    font-size: 0.8rem;
+    background: var(--o-view-background-color, var(--bs-body-bg, #fff));
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+    }
+    .o_field_widget {
+        width: auto;
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .o_form_view {
+        // Under the control panel of the form, which sticks to the top as well.
+        .o_margin_stickybar {
+            top: 3.9rem;
+        }
+        .o_margin_slider input[type="range"] {
+            min-height: 2.25rem;
+        }
+        .o_margin_checks {
+            grid-template-columns: 1fr;
+            grid-auto-flow: row;
+            grid-template-rows: none;
+        }
+        .o_margin_indicative {
+            flex-wrap: wrap;
+            white-space: normal;
+        }
+        .o_margin_donut_ring {
+            margin: 0 auto;
+        }
+        .o_margin_donut_legend {
+            min-width: 0;
+            width: 100%;
+        }
+        .o_field_widget.o_margin_amount {
+            width: 7.5rem !important;
+        }
+        .o_field_widget.o_margin_pct {
+            width: 4rem !important;
+        }
+    }
+}

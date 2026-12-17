@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 T.T.C. SAS
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0). -->
+<templates xml:space="preserve">
+    <t t-name="mission_report.MarginSliderField">
+        <div class="d-flex align-items-center gap-3 o_margin_slider">
+            <span class="text-muted text-nowrap"><t t-esc="bounds[0]"/> %</span>
+            <input type="range" class="form-range flex-grow-1"
+                   t-att-min="bounds[0]" t-att-max="bounds[1]" step="1"
+                   t-att-value="value" t-att-disabled="props.readonly or undefined" t-att-aria-label="label"
+                   t-on-pointerdown="onDragStart" t-on-pointerup="onDragEnd" t-on-pointercancel="onDragEnd"
+                   t-on-input="onInput"/>
+            <span class="text-muted text-nowrap"><t t-esc="bounds[1]"/> %</span>
+        </div>
+    </t>
+    <t t-name="mission_report.SalarySliderField">
+        <div class="d-flex align-items-center gap-3 o_margin_slider">
+            <span class="text-muted text-nowrap"><t t-esc="format(min)"/></span>
+            <input type="range" class="form-range flex-grow-1"
+                   t-att-min="sliderMin" t-att-max="sliderMax" t-att-step="step"
+                   t-att-value="value" t-att-disabled="props.readonly or undefined" t-att-aria-label="label"
+                   t-on-pointerdown="onDragStart" t-on-pointerup="onDragEnd" t-on-pointercancel="onDragEnd"
+                   t-on-input="onInput"/>
+            <span class="text-muted text-nowrap"><t t-esc="format(max)"/></span>
+        </div>
+    </t>
+    <t t-name="mission_report.RatePickField">
+        <a href="#" class="o_margin_rate_pick" t-on-click="onClick" title="Take this daily rate">
+            <t t-esc="formatted"/>
+        </a>
+    </t>
+</templates>
