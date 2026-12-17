@@ -91,7 +91,7 @@ jobs:
             --load-language fr_FR --test-enable --test-tags /mission_report --stop-after-init --log-level=test --logfile=tests.log || true
           grep -E "tests when loading" tests.log | tail -1
           if grep -E "odoo\.tests\.result: .*[1-9][0-9]* failed|[1-9][0-9]* error\(s\)| FAIL: | ERROR: " tests.log; then
-            grep -E -A25 " FAIL: | ERROR: " tests.log | head -400
+            grep -E -A70 " FAIL: | ERROR: " tests.log | grep -vE "^\s+\^" | head -500
             exit 1
           fi
           grep -qE "tests when loading" tests.log || { tail -60 tests.log; exit 1; }
