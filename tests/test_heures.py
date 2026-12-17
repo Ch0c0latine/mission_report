@@ -739,6 +739,18 @@ class TestHeures(TransactionCase):
         self.assertEqual(self.order_h.mission_billing_unit, 'hour', "an order already set keeps its unit")
         self.assertEqual(self.company.mission_billing_unit_default, 'day')
 
+    def test_pre_init_hook_cree_les_colonnes(self):
+        from odoo.addons.mission_report.hooks import pre_init_hook
+        self.env.flush_all()
+        self.env.cr.execute("ALTER TABLE sale_order DROP COLUMN mission_billing_unit")
+        self.env.cr.execute("ALTER TABLE res_company DROP COLUMN mission_billing_unit_default")
+        pre_init_hook(self.env)
+        pre_init_hook(self.env)  # idempotent
+        self.env.cr.execute("SELECT count(*) FROM res_company WHERE mission_billing_unit_default <> 'day'")
+        self.assertEqual(self.env.cr.fetchone()[0], 0)
+        self.env.cr.execute("SELECT count(*) FROM sale_order WHERE mission_billing_unit IS NULL")
+        self.assertEqual(self.env.cr.fetchone()[0], 0)
+
     def test_migration_type_activite_existant(self):
         activity = self.env.ref('mission_report.hr_leave_type_activite')
         self.assertEqual(activity.request_unit, 'hour')

@@ -18,7 +18,7 @@
               sequence="10"/>
 
     <menuitem id="hr_holidays.menu_hr_holidays_dashboard"
-              name="Vue d'ensemble"
+              name="Overview"
               parent="menu_mission_report_root"
               sequence="20"/>
 
@@ -28,7 +28,7 @@
               sequence="30"/>
 
     <menuitem id="hr_holidays.menu_hr_holidays_report"
-              name="Analyse"
+              name="Analysis"
               parent="menu_mission_report_root"
               sequence="40"/>
 
