@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # minimal: the module with its dependencies only; full: with Sales, projects and a French chart.
+        # minimal: installation of the module alone on a new database; full: tests with Sales, projects, a French chart and French translations.
         setup: [full, minimal]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -73,17 +73,28 @@ jobs:
           python odoo/odoo-bin $args -i base --stop-after-init --log-level=warn
           echo "env.company.write({'country_id': env.ref('base.fr').id}); env.cr.commit()" | python odoo/odoo-bin shell $args --log-level=warn
 
+      - name: Installation on a fresh database
+        if: matrix.setup == 'minimal'
+        run: |
+          # The module alone on a new database: it must install without error (tests need a chart of accounts and
+          # French translations, they run in the full job).
+          python odoo/odoo-bin -d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo \
+            --addons-path=odoo/addons,odoo/odoo/addons,addons -i mission_report --stop-after-init --log-level=warn > install.log 2>&1 || { tail -60 install.log; exit 1; }
+          if grep -E " (ERROR|CRITICAL) " install.log; then tail -60 install.log; exit 1; fi
+          cp install.log tests.log
+
       - name: Tests
+        if: matrix.setup == 'full'
         run: |
           python odoo/odoo-bin -d ci --db_host localhost --db_port 5432 --db_user odoo --db_password odoo \
-            --addons-path=odoo/addons,odoo/odoo/addons,addons -i ${{ matrix.setup == 'full' && 'mission_report,sale_management,sale_project,l10n_fr' || 'mission_report' }} \
-            --test-enable --test-tags /mission_report --stop-after-init --log-level=test --logfile=tests.log || true
+            --addons-path=odoo/addons,odoo/odoo/addons,addons -i mission_report,sale_management,sale_project,l10n_fr \
+            --load-language fr_FR --test-enable --test-tags /mission_report --stop-after-init --log-level=test --logfile=tests.log || true
           grep -E "tests when loading" tests.log | tail -1
           if grep -E "odoo\.tests\.result: .*[1-9][0-9]* failed|[1-9][0-9]* error\(s\)| FAIL: | ERROR: " tests.log; then
             grep -E -A25 " FAIL: | ERROR: " tests.log | head -400
             exit 1
           fi
-          grep -qE "tests when loading" tests.log || { cat tests.log | tail -60; exit 1; }
+          grep -qE "tests when loading" tests.log || { tail -60 tests.log; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
