@@ -5537,3 +5537,13 @@ msgstr "Prestation vendue à prix fixe (un cahier de soudage, par exemple) : les
 #: code:addons/mission_report/models/volet.py:0
 msgid "%s flat fees"
 msgstr "%s forfaits"
+
+#. module: mission_report
+#: model:ir.ui.menu,name:hr_holidays.menu_hr_holidays_dashboard
+msgid "Overview"
+msgstr "Vue d'ensemble"
+
+#. module: mission_report
+#: model:ir.ui.menu,name:hr_holidays.menu_hr_holidays_report
+msgid "Analysis"
+msgstr "Analyse"

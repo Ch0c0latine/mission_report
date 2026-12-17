@@ -3,7 +3,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 {
     'name': 'Mission Activity Reports',
-    'version': '19.0.2.38.0',
+    'version': '19.0.2.38.1',
     'summary': 'Activity and mission reports by project based on leaves logic',
     'description': """
         Module mission_report adapting hr_holidays logic for activity and mission reporting by project.
@@ -74,6 +74,7 @@
             'mission_report/static/src/xml/avatar_card_resource_popover.xml',
         ],
     },
+    'pre_init_hook': 'pre_init_hook',
     'installable': True,
     'application': True,
 }

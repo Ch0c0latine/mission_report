@@ -28,3 +28,11 @@ class TestTranslations(TransactionCase):
                        "Fixed amount per month", "Breakdown of the monthly revenue", "Margin of the company",
                        "Other mission charges", "Business referral", "Full management, client side"):
             self.assertTrue(sources.get(source), source)
+
+    def test_overview_and_analysis_menus_have_english_source(self):
+        folder = os.path.join(os.path.dirname(__file__), '..', 'i18n')
+        sources = {row['src']: row['value'] for row in PoFileReader(os.path.join(folder, 'fr.po'))}
+        self.assertEqual(sources.get("Overview"), "Vue d'ensemble")
+        self.assertEqual(sources.get("Analysis"), "Analyse")
+        menu = self.env.ref('hr_holidays.menu_hr_holidays_dashboard').with_context(lang='en_US')
+        self.assertEqual(menu.name, "Overview")
