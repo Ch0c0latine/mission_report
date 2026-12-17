@@ -63,7 +63,7 @@ jobs:
         run: |
           pip install -q wheel
           pip install -q -r odoo/requirements.txt
-          pip install -q openpyxl
+          pip install -q phonenumbers openpyxl
 
       - name: Database with Sales and a French chart of accounts
         if: matrix.setup == 'full'
