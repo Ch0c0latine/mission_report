@@ -3,7 +3,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 {
     'name': 'Mission Activity Reports',
-    'version': '19.0.2.38.2',
+    'version': '20.0.2.38.2',
     'summary': 'Monthly activity report (CRA) by mission: timesheet alternative, days delivered on sales orders, invoice by delivered days, margin and long-distance allowances',
     'description': """
 Mission Activity Reports
@@ -25,10 +25,6 @@ Requires the Python package openpyxl. Works with the sibling module expense_scan
         'mail',
         'hr',
         'hr_holidays',
-        # Pont auto-installé avec hr_holidays. Il patche lui aussi le badge de
-        # présence : en dépendre charge notre patch après le sien, sans quoi il
-        # affiche l'avion pour toute valeur contenant "holiday".
-        'hr_holidays_homeworking',
         'project',
         # Les journées validées alimentent les lignes de commande des missions.
         'sale_project',
@@ -37,8 +33,7 @@ Requires the Python package openpyxl. Works with the sibling module expense_scan
         'hr_expense',
     ],
     'data': [
-        'security/ir.model.access.csv',
-        'security/margin_security.xml',
+        'security/ir.access.csv',
         'data/igd_rates.xml',
         'data/margin_product.xml',
         'data/candidate_tag.xml',
@@ -48,7 +43,6 @@ Requires the Python package openpyxl. Works with the sibling module expense_scan
         'views/hr_leave_report_calendar_views.xml',
         'views/hr_leave_reporting.xml',
         'views/hr_employee_views.xml',
-        'security/activity_report_security.xml',
         'report/activity_report.xml',
         'views/activity_report_views.xml',
         'data/activity_report_template_data.xml',
