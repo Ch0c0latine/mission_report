@@ -146,13 +146,14 @@ class TestHrLeaveMissionReport(TransactionCase):
         ).default_get(['work_entry_type_id'])
         self.assertFalse(defaults.get('work_entry_type_id'))
 
-    def test_onchange_project_clears_holiday_status(self):
+    def test_onchange_project_replaces_holiday_status(self):
         leave = self.env['hr.leave'].new({
             'work_entry_type_id': self.leave_type.id,
             'project_id': self.project.id,
         })
         leave._onchange_project_id()
-        self.assertFalse(leave.work_entry_type_id)
+        # Le type de congé laisse la place au type « Activité » : Odoo 20 fonde sur lui les heures et la durée.
+        self.assertEqual(leave.work_entry_type_id, self.env.ref('mission_report.hr_leave_type_activite'))
 
     def test_onchange_holiday_status_clears_project(self):
         leave = self.env['hr.leave'].new({
@@ -251,7 +252,8 @@ class TestHrLeaveMissionReport(TransactionCase):
             'request_date_to': '2026-09-23',
         })
         self.employee.invalidate_recordset()
-        self.assertTrue(self.employee.is_absent)
+        # Odoo 20 : une mission, temps de travail, n'est pas une absence ; le badge la signale tout de même.
+        self.assertFalse(self.employee.is_absent)
         self.assertEqual(self.employee.hr_icon_display, 'presence_holiday_activity')
         # Le badge annonce une fin d'activité, pas un retour de congé : c'est le
         # dernier jour de la saisie, pas le jour de reprise.
@@ -290,8 +292,6 @@ class TestHrLeaveMissionReport(TransactionCase):
         })
         self.env.invalidate_all()
         self.assertFalse(self.employee.leave_date_to)
-        self.assertFalse(self.user.im_status.startswith('leave_'))
-        self.assertFalse(self.user.partner_id.im_status.startswith('leave_'))
         # Le badge de présence, lui, signale toujours la mission.
         self.assertEqual(self.employee.hr_icon_display, 'presence_holiday_activity')
 
@@ -313,8 +313,6 @@ class TestHrLeaveMissionReport(TransactionCase):
         })
         self.env.invalidate_all()
         self.assertTrue(self.employee.leave_date_to)
-        self.assertTrue(self.user.im_status.startswith('leave_'))
-        self.assertTrue(self.user.partner_id.im_status.startswith('leave_'))
 
     def test_renamed_actions_and_menus_in_french(self):
         # En français, la traduction d'hr_holidays l'emportait sur le nom

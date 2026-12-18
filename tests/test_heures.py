@@ -4,7 +4,7 @@
 """Facturation à l'heure : saisie en heures, compte rendu, quantités livrées, volets, courriel."""
 import io
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from odoo import Command
 from odoo.exceptions import UserError, ValidationError
@@ -36,6 +36,12 @@ class TestHeures(TransactionCase):
         cls.employee = cls.env['hr.employee'].create({
             'name': 'Employé Heures', 'company_id': cls.company.id,
             'user_id': cls.user.id, 'leave_manager_id': manager.id})
+        # Le calendrier standard d'Odoo 20 compte des durées (8 h autour de midi) : ces tests lisent des
+        # heures précises, le salarié a donc un calendrier à plages horaires, 8 h-12 h et 13 h-17 h.
+        cls.employee.resource_calendar_id = cls.env['resource.calendar'].create({
+            'name': 'Quarante heures à plages', 'attendance_ids': [
+                Command.create({'dayofweek': str(day), 'hour_from': 8.0, 'hour_to': 12.0}) for day in range(5)] + [
+                Command.create({'dayofweek': str(day), 'hour_from': 13.0, 'hour_to': 17.0}) for day in range(5)]})
         cls.client_h = cls.env['res.partner'].create({'name': 'Client Heures'})
         cls.client_d = cls.env['res.partner'].create({'name': 'Client Jours'})
         cls.project_h = cls._project('Mission H', cls.client_h)
@@ -160,8 +166,9 @@ class TestHeures(TransactionCase):
         self.assertEqual(form.duration_display, "8:00 heures")
         form.mission_duration = 'hours'
         self.assertTrue(form.request_unit_hours)
-        form.request_hour_from = 14.0
-        form.request_hour_to = 16.0
+        # Odoo 20 saisit les heures par une plage de dates avec heures (request_hour_from/to sont cachés).
+        form.request_date_hour_from = datetime(2031, 5, 5, 14, 0)
+        form.request_date_hour_to = datetime(2031, 5, 5, 16, 0)
         self.assertEqual(form.duration_display, "2:00 heures")
         entry = form.save()
         self.assertEqual((entry.mission_duration, entry.number_of_hours), ('hours', 2.0))
@@ -755,7 +762,7 @@ class TestHeures(TransactionCase):
         activity = self.env.ref('mission_report.hr_leave_type_activite')
         self.assertEqual(activity.request_unit, 'hour')
         self.env.flush_all()
-        self.env.cr.execute("UPDATE hr_leave_type SET request_unit = 'day' WHERE id = %s", (activity.id,))
+        self.env.cr.execute("UPDATE hr_work_entry_type SET request_unit = 'day' WHERE id = %s", (activity.id,))
         self.env.invalidate_all()
         entry = self._entry(self.project_d, '2031-05-12', '2031-05-13')
         self.assertEqual(entry.work_entry_type_id, activity)

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright 2026 T.T.C. SAS
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
+import re
 from datetime import date
 
 from odoo import Command
@@ -8,6 +9,13 @@ from odoo.exceptions import UserError
 
 from ..models.volet import strip_plan, split_volet_note
 from .test_sale_delivery import TestSaleDelivery
+
+
+def plain_note(value):
+    """Une note sans le bloc <div> dont Odoo 20 enveloppe le HTML des conditions d'une commande."""
+    value = str(value or '').replace('&nbsp;', '\xa0')
+    match = re.fullmatch(r'\s*<div>(.*)</div>\s*', value, re.S)
+    return match.group(1) if match else value
 
 # Note d'une affaire d'avant les champs de prestation : tout y est.
 LEGACY_NOTE = (
@@ -116,7 +124,7 @@ class TestVoletsMensuels(TestSaleDelivery):
         self.assertEqual(str(new.mission_date_end), '2031-05-31')
         self.assertIn("Activités de contrôle sur site.", new.mission_description)
         self.assertIn("Les frais seront facturés au réel.", new.mission_expenses_text)
-        self.assertEqual(str(new.note).replace('&nbsp;', ' '), str(strip_plan(self.order.note)).replace('&nbsp;', ' '))
+        self.assertEqual(plain_note(new.note), plain_note(strip_plan(self.order.note)))
         self.assertNotIn("Volet", new.note)
 
     def test_a_legacy_note_is_split(self):
@@ -131,7 +139,7 @@ class TestVoletsMensuels(TestSaleDelivery):
         self.assertNotIn("Les prestations seront réalisées", new.mission_description)
         self.assertIn("Les frais de déplacement seront facturés au réel", new.mission_expenses_text)
         self.assertNotIn("janvier 2031", new.mission_expenses_text)
-        self.assertTrue(new.note.startswith("<h5>Principe de facturation</h5>"), new.note)
+        self.assertTrue(plain_note(new.note).startswith("<h5>Principe de facturation</h5>"), new.note)
         self.assertIn("Conditions générales de service", new.note)
         for old in ("Volet", "Ce volet concerne", "janvier 2031", "Les prestations", "Les frais"):
             self.assertNotIn(old, new.note)
@@ -164,7 +172,7 @@ class TestVoletsMensuels(TestSaleDelivery):
         self.assertEqual(self.order.mission_volet_number, 1)
         self.assertIn("activités de contrôle", self.order.mission_description)
         self.assertIn("frais de déplacement", self.order.mission_expenses_text)
-        self.assertTrue(self.order.note.startswith("<h5>Principe de facturation</h5>"))
+        self.assertTrue(plain_note(self.order.note).startswith("<h5>Principe de facturation</h5>"))
         # Already filled: nothing more to take, and a note that cannot be split is refused.
         with self.assertRaises(UserError):
             self.order.action_mission_fill_from_note()
@@ -202,7 +210,7 @@ class TestVoletsMensuels(TestSaleDelivery):
         wizard = self._wizard(self.order, '2031-05-01', '2031-05-31')
         self.assertTrue(wizard.note_warning)
         new = self._create(wizard)
-        self.assertEqual(str(new.note).replace('&nbsp;', ' '), str(strip_plan(self.order.note)).replace('&nbsp;', ' '))
+        self.assertEqual(plain_note(new.note), plain_note(strip_plan(self.order.note)))
         self.assertFalse(new.mission_description)
         self.assertFalse(new.mission_expenses_text)
         self.assertEqual(new.mission_volet_number, 2)
