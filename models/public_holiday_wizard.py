@@ -58,12 +58,11 @@ def french_public_holidays(env, year, alsace_moselle=False):
 def mission_timezone(company, employee=None):
     """Fuseau de lecture des jours fériés et des jours ouvrés.
 
-    Calendrier de travail de l'employé, sinon celui de la société : son fuseau ;
-    à défaut, le fuseau de l'employé, puis UTC.
+    Le fuseau de l'employé (celui de sa ressource, car depuis Odoo 20 le calendrier de travail n'a
+    plus de fuseau), sinon celui de la société, puis UTC.
     """
     employee = employee.sudo() if employee else employee
-    calendar_ = (employee and employee.resource_calendar_id) or company.sudo().resource_calendar_id
-    return pytz.timezone((calendar_ and calendar_.tz) or (employee and employee.tz) or 'UTC')
+    return pytz.timezone((employee and employee.tz) or company.sudo().tz or 'UTC')
 
 
 class MissionPublicHolidayWizard(models.TransientModel):
@@ -130,6 +129,6 @@ class MissionPublicHolidayWizard(models.TransientModel):
                 'calendar_id': False,
                 'date_from': date_from,
                 'date_to': date_to,
-                'time_type': 'leave',
+                'count_as': 'absence',
             })
         return Leaves.create(vals_list) if vals_list else Leaves

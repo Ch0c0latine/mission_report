@@ -107,7 +107,7 @@ class ProjectProject(models.Model):
             if not lines:
                 continue
             employee = report.employee_id.sudo()
-            wage = employee.contract_wage
+            wage = employee.wage
             if not wage:
                 continue
             days = data.get('days', [])
