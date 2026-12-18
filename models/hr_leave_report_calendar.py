@@ -73,3 +73,16 @@ class HrLeaveReportCalendar(models.Model):
         if leave.state not in ('refuse', 'cancel'):
             raise UserError(_("Only a refused or cancelled entry can be deleted."))
         leave.unlink()
+
+
+class HrLeaveDisplayNameMixin(models.AbstractModel):
+    _inherit = 'hr.leave.display.name.mixin'
+
+    def _build_leave_display_name(self, tz, leave, employee_name, work_entry_type_display, duration_display):
+        # Odoo 20 titre le calendrier et les saisies d'après le type (« Activité ») : une mission porte
+        # le nom de sa mission, comme le faisait la vue d'ensemble en 19.
+        project = leave.sudo().project_id if 'project_id' in leave._fields else False
+        if project and work_entry_type_display:
+            work_entry_type_display = project.name
+        return super()._build_leave_display_name(
+            tz, leave, employee_name, work_entry_type_display, duration_display)
