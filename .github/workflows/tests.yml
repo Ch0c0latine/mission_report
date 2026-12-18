@@ -1,9 +1,9 @@
-# Tests of the module on a fresh database: Odoo 19.
+# Tests of the module on a fresh database: Odoo 19 for main, Odoo 20 for the 20.0 branch.
 name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, '20.0']
   pull_request:
   workflow_dispatch:
 
@@ -35,7 +35,12 @@ jobs:
       - name: Odoo version
         id: version
         run: |
-          echo "odoo=19.0" >> "$GITHUB_OUTPUT"; echo "name=19.0" >> "$GITHUB_OUTPUT"
+          ref="${{ github.base_ref || github.ref_name }}"
+          # Odoo 20 is pinned to the sources of the lab; the port follows upstream changes on its own.
+          case "$ref" in
+            20.0*) echo "odoo=4e2ffb3a01358895ecfee792dec3b1e5d8de5cbd" >> "$GITHUB_OUTPUT"; echo "name=20.0" >> "$GITHUB_OUTPUT" ;;
+            *) echo "odoo=19.0" >> "$GITHUB_OUTPUT"; echo "name=19.0" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       - uses: actions/checkout@v4
         with:
