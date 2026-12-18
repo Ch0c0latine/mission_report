@@ -56,6 +56,15 @@ patch(TimeOffDialogFormController.prototype, {
         return !this.record.isNew && DELETABLE.includes(this.record.data.state);
     },
 
+    // Odoo 20 ferme la fenêtre en même temps qu'il demande la suppression : ici, la confirmation
+    // s'ouvre par-dessus la fenêtre, qui se ferme une fois la saisie supprimée.
+    deleteRecord() {
+        if (!this.isMissionEdit) {
+            return super.deleteRecord(...arguments);
+        }
+        this.props.onRecordDeleted(this.record);
+    },
+
     // Ici « Annuler la saisie » n'est que l'assistant d'annulation ; la suppression, elle,
     // passe par onRecordDeleted (hr_holidays appelait l'une depuis l'autre).
     cancelRecord() {
@@ -83,7 +92,6 @@ registry.category("actions").add("mission_report.edit_leave", (env, action) => {
                 },
                 size: "md",
                 onRecordSaved: reload,
-                onCancelLeave: () => {},
                 onRecordDeleted: (record) => {
                     // hr_holidays délègue la suppression au calendrier : ici, avec confirmation.
                     env.services.dialog.add(ConfirmationDialog, {

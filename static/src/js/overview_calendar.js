@@ -19,7 +19,8 @@ import { patch } from "@web/core/utils/patch";
 
 import { missionBus } from "./leave_edit_action";
 import { TimeOffCalendarCommonRenderer } from "@hr_holidays/views/calendar/common/calendar_common_renderer";
-import { TimeOffCalendarController, TimeOffReportCalendarController } from "@hr_holidays/views/calendar/calendar_controller";
+import { TimeOffCalendarController } from "@hr_holidays/views/calendar/calendar_controller";
+import { TimeOffReportCalendarController } from "@hr_holidays/views/calendar/time_off_report_calendar_controller";
 import { TimeOffCalendarModel } from "@hr_holidays/views/calendar/calendar_model";
 import { TimeOffCalendarYearRenderer } from "@hr_holidays/views/calendar/year/calendar_year_renderer";
 import { TimeOffFormViewDialog } from "@hr_holidays/views/view_dialog/form_view_dialog";
@@ -57,6 +58,9 @@ async function fetchHolidays(orm, model) {
     }
     return byDay;
 }
+
+// Navigation sans sélecteur d'échelle (xml/calendar_year_button.xml), pour les calendriers de saisies seulement.
+TimeOffCalendarController.template = "mission_report.CalendarController";
 
 patch(TimeOffCalendarController.prototype, {
     setup() {
@@ -186,6 +190,7 @@ patch(TimeOffCalendarModel.prototype, {
 patch(TimeOffCalendarYearRenderer.prototype, {
     setup() {
         super.setup();
+        this.missionUi = useService("ui");
         this.hoverTimer = null;
         this.leaveTimer = null;
         // Jours fériés de l'année affichée : repérés sur la grille, avec leur nom au survol.
@@ -193,7 +198,7 @@ patch(TimeOffCalendarYearRenderer.prototype, {
         onWillStart(() => this.loadHolidays(this.props));
         onWillUpdateProps((props) => this.loadHolidays(props));
         onMounted(() => {
-            const root = this.rootRef.el;
+            const root = this.rootRef();
             root.addEventListener("click", (ev) => this.onYearClick(ev));
             root.addEventListener("mousemove", (ev) => this.onYearMove(ev));
             root.addEventListener("mouseleave", () => {
@@ -244,7 +249,7 @@ patch(TimeOffCalendarYearRenderer.prototype, {
 
     /** Un clic sur un jour crée une saisie ; la liste de la journée vient au survol. */
     async onDateClick(info) {
-        if (this.env.isSmall) {
+        if (this.missionUi.isSmall) {
             return super.onDateClick(info);
         }
         browser.clearTimeout(this.hoverTimer);
@@ -265,7 +270,7 @@ patch(TimeOffCalendarYearRenderer.prototype, {
      * quelques pixels au bord de chaque case ne compte pas.
      */
     onYearMove(ev) {
-        if (this.env.isSmall) {
+        if (this.missionUi.isSmall) {
             return;
         }
         const cell = this.dayCellAt(ev.clientX, ev.clientY);

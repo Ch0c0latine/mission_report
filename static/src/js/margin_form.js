@@ -4,7 +4,7 @@
  * Rien n'est écrit dans la commande tout seul : garder le calcul (l'écart reste affiché), rétablir les conditions de
  * la commande, ou les enregistrer dans la commande, avec une note qui dit pourquoi.
  */
-import { Component } from "@odoo/owl";
+import { Component, t, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
@@ -15,11 +15,11 @@ import { FormController } from "@web/views/form/form_controller";
 export class MarginGapDialog extends Component {
     static template = "mission_report.MarginGapDialog";
     static components = { Dialog };
-    static props = {
-        text: String,
-        choose: Function,
-        close: Function,
-    };
+    props = useProps({
+        text: t.string(),
+        choose: t.function(),
+        close: t.function(),
+    });
 
     get title() {
         return _t("The calculation differs from the order");

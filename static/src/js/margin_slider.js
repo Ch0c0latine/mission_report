@@ -7,7 +7,7 @@
  * tout au bout, l'intervalle s'agrandit une fois par déplacement. Au relâchement, un recentrage si la valeur est près
  * d'une limite.
  */
-import { Component, useState } from "@odoo/owl";
+import { Component, proxy, t, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
@@ -85,14 +85,14 @@ export class DynamicRange {
 /** Curseur de la marge : quelques points autour de la marge saisie, entre 0 et 90 %. */
 export class MarginSliderField extends Component {
     static template = "mission_report.MarginSliderField";
-    static props = {
+    props = useProps({
         ...standardFieldProps,
-        min: { type: Number, optional: true },
-        max: { type: Number, optional: true },
-    };
+        min: t.number().optional(),
+        max: t.number().optional(),
+    });
 
     setup() {
-        this.state = useState({ shown: null, rev: 0 });
+        this.state = proxy({ shown: null, rev: 0 });
         this.pending = null;
         this.busy = false;
         this.range = new DynamicRange({ half: () => 15, step: 1, low: 0, high: 90 });
@@ -195,10 +195,10 @@ registry.category("fields").add("margin_slider", marginSliderField);
  */
 export class SalarySliderField extends Component {
     static template = "mission_report.SalarySliderField";
-    static props = { ...standardFieldProps };
+    props = useProps({ ...standardFieldProps });
 
     setup() {
-        this.state = useState({ shown: null });
+        this.state = proxy({ shown: null });
         this.pending = null;
         this.busy = false;
     }
@@ -346,7 +346,7 @@ registry.category("fields").add("rate_slider", rateSliderField);
  */
 export class RatePickField extends Component {
     static template = "mission_report.RatePickField";
-    static props = { ...standardFieldProps };
+    props = useProps({ ...standardFieldProps });
 
     get value() {
         return Math.round((this.props.record.data[this.props.name] || 0) * 100) / 100;
