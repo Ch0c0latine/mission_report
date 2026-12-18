@@ -489,7 +489,9 @@ class MissionIgdWizard(models.TransientModel):
     def action_generate(self):
         """Crée les IGD du mois choisi pour les salariés choisis et en rend compte."""
         self.ensure_one()
-        employees = self.employee_ids or self.env.user.employee_id
+        # Les salariés choisis, tous : Odoo 20 écarte à la lecture ceux que l'utilisateur ne peut pas lire,
+        # et un étranger ne serait alors plus refusé.
+        employees = self.env['hr.employee'].browse(self.sudo().employee_ids.ids) or self.env.user.employee_id
         refused = employees - self._igd_allowed_employees(employees)
         if refused:
             raise UserError(_(

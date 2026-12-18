@@ -25,12 +25,9 @@ class HrLeaveReportCalendar(models.Model):
             employee = row.sudo().employee_id
             calendar = employee.resource_calendar_id
             if calendar and row.request_date_from:
-                day = row.request_date_from.weekday()
-                attendances = calendar.attendance_ids.filtered(
-                    lambda a: a.dayofweek == str(day) and not getattr(a, 'display_type', False))
-                if attendances:
-                    start = min(attendances.mapped('hour_from'))
-                    end = max(attendances.mapped('hour_to'))
+                # Odoo 20 : un calendrier peut compter des durées (hour_from et hour_to à 0), la méthode de
+                # l'employé donne les bornes du jour dans les deux cas.
+                start, end = employee._get_hours_for_date(row.request_date_from)
             row.mission_day_start, row.mission_day_end = start, end
 
     @api.depends('employee_id.name', 'leave_id')
