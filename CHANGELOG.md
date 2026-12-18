@@ -1,5 +1,11 @@
 # Changelog
 
+## 19.0.2.38.3 - 2026-12-18
+
+- Margin sheet: "Save in the order" no longer fails with a JavaScript error (the action of the conditions wizard lacked its views).
+- Time off entry: "Approve" on an entry already approved is no longer an error.
+- Edit window of an entry: the title and the deletion confirmation are translated.
+
 ## 19.0.2.38.2 - 2026-12-18
 
 - Odoo Apps Store page: manifest summary and description, `static/description/index.html` with screenshots,
