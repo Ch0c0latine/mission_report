@@ -604,6 +604,15 @@ class HrLeave(models.Model):
         self._mission_check_unlocked()
         return super().action_back_to_approval()
 
+    def action_approve(self, check_state=True):
+        """Approving a mission entry that is already approved is not an error.
+
+        A reopened entry is approved by the "Approve" button of its window and, as the window
+        closes, by action_mission_restore: the two calls can meet, and the second one found the
+        entry approved and raised "You cannot approve this leave" in front of the user."""
+        done = self.filtered(lambda leave: leave.project_id and leave.state == 'validate')
+        return super(HrLeave, self - done).action_approve(check_state=check_state)
+
     def action_mission_restore(self):
         """Fin d'une réouverture sans ré-approbation : la saisie retrouve son approbation."""
         pending = self.exists().filtered(lambda leave: leave.state == 'confirm')
