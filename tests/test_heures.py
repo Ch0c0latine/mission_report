@@ -108,10 +108,10 @@ class TestHeures(TransactionCase):
         self.assertEqual(entry._mission_hours_by_day(), {date(2031, 5, 5): 4.0})
         # La moitié des heures du jour, même quand le matin et l'après-midi ne sont pas égaux.
         calendar = self.env['resource.calendar'].create({
-            'name': 'Sept heures', 'tz': self.employee.tz or 'UTC', 'attendance_ids': [
-                Command.create({'name': 'Matin %s' % day, 'dayofweek': str(day), 'hour_from': 8.0,
+            'name': 'Sept heures', 'attendance_ids': [
+                Command.create({'dayofweek': str(day), 'hour_from': 8.0,
                                 'hour_to': 12.0, 'day_period': 'morning'}) for day in range(5)] + [
-                Command.create({'name': 'Après-midi %s' % day, 'dayofweek': str(day), 'hour_from': 13.0,
+                Command.create({'dayofweek': str(day), 'hour_from': 13.0,
                                 'hour_to': 16.0, 'day_period': 'afternoon'}) for day in range(5)]})
         self.employee.resource_calendar_id = calendar
         afternoon = self._entry(self.project_h, '2031-05-06', mission_duration='half',

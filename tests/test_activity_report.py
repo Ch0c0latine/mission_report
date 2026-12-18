@@ -49,6 +49,8 @@ class TestActivityReport(TransactionCase):
                 'name': 'Task', 'project_id': project.id, 'user_ids': [(6, 0, cls.user.ids)]})
         cls.leave_type = cls.env['hr.work.entry.type'].create({
             'name': 'Report test time off',
+            'code': 'RTT',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })

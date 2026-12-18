@@ -345,7 +345,7 @@ class HrLeave(models.Model):
 
     IGD_DAY_FIELDS = (
         'request_date_from', 'request_date_to', 'date_from', 'date_to', 'request_hour_from',
-        'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
+        'request_hour_to', 'request_duration', 'mission_duration',
         'project_id', 'employee_id', 'state', 'active')
 
     def _igd_months(self):

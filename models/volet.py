@@ -704,7 +704,9 @@ class MissionVoletWizard(models.TransientModel):
         société. Il n'est qu'indiqué : les lignes et la note, déjà reprises, ne sont pas touchées."""
         if 'sale_order_template_id' not in order._fields:
             return {}
-        template = order.sale_order_template_id or order.company_id.sale_order_template_id
+        template = order.sale_order_template_id
+        if not template and 'sale_order_template_id' in order.company_id._fields:
+            template = order.company_id.sale_order_template_id
         return {'sale_order_template_id': template.id} if template else {}
 
     def action_create(self):

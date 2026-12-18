@@ -42,6 +42,8 @@ class TestHrLeaveMissionReport(TransactionCase):
         })
         cls.leave_type = cls.env['hr.work.entry.type'].create({
             'name': 'Test Leave Type',
+            'code': 'TLT',
+            'count_as': 'absence',
             'requires_allocation': False,
         })
 
@@ -210,6 +212,8 @@ class TestHrLeaveMissionReport(TransactionCase):
     def test_leave_meeting_keeps_the_native_wording(self):
         leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
@@ -257,6 +261,8 @@ class TestHrLeaveMissionReport(TransactionCase):
     def test_presence_badge_unchanged_during_a_leave(self):
         leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
@@ -293,6 +299,8 @@ class TestHrLeaveMissionReport(TransactionCase):
     def test_leave_keeps_the_on_leave_discuss_status(self):
         leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
@@ -346,6 +354,8 @@ class TestHrLeaveMissionReport(TransactionCase):
     def test_leave_accepted_message_keeps_the_native_wording(self):
         leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })

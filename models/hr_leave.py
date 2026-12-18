@@ -61,7 +61,9 @@ class HrLeave(models.Model):
     )
     # Mission facturée à l'heure : la saisie compte des heures. Le type « Activité » est en
     # heures, mais une mission prend par défaut des journées entières ; la durée choisie ici
-    # donne la demi-journée ou les heures personnalisées d'Odoo (request_unit_half/hours).
+    # donne la demi-journée ou les heures personnalisées. Odoo 20 n'a plus les cases
+    # request_unit_half / request_unit_hours : elles sont reprises ici, calculées, pour que les
+    # écrans, les rapports et les appels existants gardent la même lecture.
     mission_hourly = fields.Boolean(
         string="Mission billed per hour", compute='_compute_mission_hourly',
         help="The mission is billed per hour at the date of the entry.")
@@ -100,19 +102,31 @@ class HrLeave(models.Model):
         if self.project_id and self.mission_half != (self.mission_duration == 'half'):
             self.mission_duration = 'half' if self.mission_half else 'day'
 
-    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration')
-    def _compute_request_unit_half(self):
-        missions = self.filtered('project_id')
-        super(HrLeave, self - missions)._compute_request_unit_half()
-        for leave in missions:
-            leave.request_unit_half = leave.mission_duration == 'half'
+    request_unit_half = fields.Boolean(
+        string="Half day", compute='_compute_request_unit_flags', inverse='_inverse_request_unit_flags',
+        help="Half day: a mission entry counts half of the day, morning or afternoon.")
+    request_unit_hours = fields.Boolean(
+        string="Custom hours", compute='_compute_request_unit_flags', inverse='_inverse_request_unit_flags',
+        help="Hours: the entry counts the hours entered.")
 
-    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration')
-    def _compute_request_unit_hours(self):
-        missions = self.filtered('project_id')
-        super(HrLeave, self - missions)._compute_request_unit_hours()
-        for leave in missions:
-            leave.request_unit_hours = leave.mission_duration == 'hours'
+    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration', 'request_duration')
+    def _compute_request_unit_flags(self):
+        for leave in self:
+            if leave.project_id:
+                leave.request_unit_half = leave.mission_duration == 'half'
+                leave.request_unit_hours = leave.mission_duration == 'hours'
+            else:
+                leave.request_unit_half = leave.request_duration in ('am', 'pm')
+                leave.request_unit_hours = leave.request_duration == 'specific'
+
+    def _inverse_request_unit_flags(self):
+        for leave in self.filtered('project_id'):
+            if leave.request_unit_hours:
+                leave.mission_duration = 'hours'
+            elif leave.request_unit_half:
+                leave.mission_duration = 'half'
+            else:
+                leave.mission_duration = 'day'
 
     @api.depends('number_of_hours', 'number_of_days', 'work_entry_type_request_unit', 'project_id',
                  'request_date_from')
@@ -127,10 +141,12 @@ class HrLeave(models.Model):
                 leave.duration_display = "%g %s" % (
                     float_round(leave.number_of_days, precision_digits=2), _("days"))
 
-    def _get_durations(self, check_work_entry_type=True, resource_calendar=None):
+    def _get_durations(self, check_work_entry_type=True, resource_calendar=None, additional_domain=None):
         # Une demi-journée de mission compte la moitié des heures du jour, quelle que soit la
         # coupure du calendrier entre le matin et l'après-midi.
-        result = super()._get_durations(check_work_entry_type=check_work_entry_type, resource_calendar=resource_calendar)
+        result = super()._get_durations(
+            check_work_entry_type=check_work_entry_type, resource_calendar=resource_calendar,
+            additional_domain=additional_domain)
         # Des heures saisies, comptées telles quelles quand la société le demande (heures hors horaire).
         for leave in self.filtered(lambda l: l.project_id and l._mission_counts_all_hours() and l.date_from and l.date_to):
             days, _hours = result[leave.id]
@@ -299,10 +315,7 @@ class HrLeave(models.Model):
             # à l'heure seulement.
             hourly = self.env['project.project'].browse(res['project_id']).sudo()._mission_billing_unit_on(
                 fields.Date.to_date(res.get('request_date_from'))) == 'hour'
-            res['mission_duration'] = 'hours' if hourly and res.get('request_unit_hours') else 'day'
-            for name, duration in (('request_unit_hours', 'hours'), ('request_unit_half', 'half')):
-                if name in res:
-                    res[name] = res['mission_duration'] == duration
+            res['mission_duration'] = 'hours' if hourly and res.get('request_duration') == 'specific' else 'day'
         return res
 
     @api.model
@@ -325,7 +338,7 @@ class HrLeave(models.Model):
             leave_type = self.env['hr.work.entry.type'].create({
                 'name': 'Activity',
                 'code': 'MISSION_ACTIVITY',
-                'count_as': 'absence',
+                'count_as': 'working_time',
                 'time_off_selectable': False,
                 'requires_allocation': False,
                 'leave_validation_type': 'no_validation',
@@ -358,7 +371,7 @@ class HrLeave(models.Model):
         """Une saisie qui commence ou finit sur un jour non travaillé (week-end, jour férié, selon le
         calendrier du salarié) ne l'inclut pas : le début avance au premier jour travaillé, la fin
         recule au dernier. Les jours non travaillés du milieu ne changent pas."""
-        if vals.get('request_unit_hours') or vals.get('mission_duration') == 'hours':
+        if vals.get('request_duration') == 'specific' or vals.get('mission_duration') == 'hours':
             return
         start = fields.Date.to_date(vals.get('request_date_from', start))
         end = fields.Date.to_date(vals.get('request_date_to', end))
@@ -400,10 +413,15 @@ class HrLeave(models.Model):
         """La durée d'une mission : des heures sur une mission à l'heure seulement, une demi-journée
         aussi sur une mission au jour dont l'affaire les accepte.
 
-        Les cases d'Odoo (request_unit_half/hours) se déduisent de la durée : passées par un
-        créneau du calendrier, elles la donnent quand la durée n'est pas fournie.
+        La durée d'Odoo 20 (request_duration) et les cases request_unit_half / request_unit_hours se
+        déduisent de la durée de la mission : passées par un créneau du calendrier, elles la donnent
+        quand la durée n'est pas fournie.
         """
         hours, half = vals.pop('request_unit_hours', False), vals.pop('request_unit_half', False)
+        duration = vals.pop('request_duration', None)
+        hours, half = hours or duration == 'specific', half or duration in ('am', 'pm')
+        if duration in ('am', 'pm') and not vals.get('request_date_from_period'):
+            vals['request_date_from_period'] = vals['request_date_to_period'] = duration
         if 'mission_half' in vals:
             ticked = vals.pop('mission_half')
             if ticked:
@@ -422,7 +440,8 @@ class HrLeave(models.Model):
     # compte rendu soumis ou validé, ou dans une facture comptabilisée.
     MISSION_LOCK_FIELDS = (
         'request_date_from', 'request_date_to', 'date_from', 'date_to', 'request_hour_from',
-        'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
+        'request_hour_to', 'request_duration', 'request_date_from_period', 'request_date_to_period',
+        'mission_duration',
         'project_id', 'employee_id')
 
     def _mission_invoice_label(self, move):
@@ -478,7 +497,7 @@ class HrLeave(models.Model):
             signature = None
             if leave.state == 'validate' and leave.project_id:
                 signature = (leave.employee_id.id, leave.project_id.id, leave.request_date_from, leave.request_date_to,
-                             leave.mission_duration, leave.request_unit_half, leave.request_unit_hours,
+                             leave.mission_duration, leave.request_duration, leave.request_date_from_period,
                              leave.request_hour_from, leave.request_hour_to)
             drafts = leave._mission_invoices('draft') if signature else self.env['account.move'].sudo()
             result[leave.id] = (signature, drafts, leave.employee_id.name, leave.request_date_from,
@@ -560,7 +579,7 @@ class HrLeave(models.Model):
         self.browse()._mission_flag_drafts(before, {})
         return result
 
-    @api.constrains('date_from', 'date_to', 'employee_id', 'request_unit_hours', 'request_unit_half')
+    @api.constrains('date_from', 'date_to', 'employee_id', 'mission_duration')
     def _check_mission_working_day(self):
         """Odoo accepte une demande sans aucun jour travaillé (un dimanche, un jour férié) : une
         durée de 0 jour. Ici elle est refusée."""
@@ -569,7 +588,7 @@ class HrLeave(models.Model):
                 continue
             if not (leave.request_date_from and leave.request_date_to):
                 continue
-            if leave.request_unit_hours or leave.mission_duration == 'hours':
+            if leave.mission_duration == 'hours':
                 continue  # heures saisies : leur durée n'est connue qu'une fois l'enregistrement fait
             # Les heures travaillées selon le calendrier du salarié, jours fériés exclus : la même
             # base que les comptes rendus (Odoo ne calcule pas de durée pour une saisie neuve).
@@ -619,12 +638,14 @@ class HrLeave(models.Model):
         if self.project_id:
             self.work_entry_type_id = False
 
-    @api.onchange('request_unit_half', 'mission_duration', 'request_date_from_period')
+    @api.onchange('mission_duration', 'request_date_from_period')
     def _onchange_mission_half_day_period(self):
         """Mission en demi-journée : un seul moment (matin ou après-midi), le même chaque jour de
         la plage ; la période de la dernière date suit celle de la première."""
-        if self.project_id and self.request_unit_half:
+        if self.project_id and self.mission_duration == 'half':
             self.request_date_to_period = self.request_date_from_period
+            self.request_duration = self.request_date_from_period or 'am'
+            self._set_request_hours(day_period='afternoon' if self.request_date_from_period == 'pm' else 'morning')
 
     @api.onchange('project_id', 'request_date_from')
     def _onchange_mission_duration(self):

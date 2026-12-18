@@ -13,7 +13,7 @@
         <record id="hr_leave_type_activite" model="hr.work.entry.type">
             <field name="name">Activity</field>
             <field name="code">MISSION_ACTIVITY</field>
-            <field name="count_as">absence</field>
+            <field name="count_as">working_time</field>
             <field name="time_off_selectable" eval="False"/>
             <field name="requires_allocation" eval="False"/>
             <field name="leave_validation_type">no_validation</field>

@@ -24,7 +24,6 @@
             <!-- Mission (+ Client dérivé), visible seulement en mode Mission. Limitée aux projets
                  ayant au moins une tâche assignée à l'employé de la saisie. -->
             <xpath expr="//label[@for='work_entry_type_id']/parent::div" position="before">
-                <field name="employee_id" position="move"/>
                 <field name="available_project_ids" invisible="1"/>
                 <field name="project_id" string="Mission" invisible="entry_type != 'mission'"
                        domain="[('id', 'in', available_project_ids)]"/>
@@ -58,10 +57,8 @@
                 <attribute name="invisible">entry_type != 'leave'</attribute>
             </xpath>
 
-            <!-- Employé : rendu visible, juste sous la bascule Mission / Congé -->
-            <xpath expr="//field[@name='employee_id']" position="attributes">
-                <attribute name="invisible">0</attribute>
-            </xpath>
+            <!-- Employé : le formulaire de gestion d'Odoo (celui des responsables) le montre en tête, avant
+                 la mission ; un salarié saisit pour lui-même. -->
 
             <!-- Masque l'en-tête (statut d'approbation, Valider/Refuser) : hors sujet pour ce formulaire
                  de saisie simple, et source de confusion avec notre propre pied de page. -->

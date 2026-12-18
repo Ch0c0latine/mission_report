@@ -26,7 +26,7 @@ class TestVolet(TestSaleDelivery):
 
     def test_working_days_skip_the_leaves_already_booked(self):
         leave_type = self.env['hr.work.entry.type'].create({
-            'name': 'Congé test', 'requires_allocation': False, 'leave_validation_type': 'no_validation'})
+            'name': 'Congé test', 'code': 'TLC', 'count_as': 'absence', 'requires_allocation': False, 'leave_validation_type': 'no_validation'})
         self.env['hr.leave'].create({
             'employee_id': self.employee.id, 'work_entry_type_id': leave_type.id,
             'request_date_from': '2031-05-19', 'request_date_to': '2031-05-20'})
