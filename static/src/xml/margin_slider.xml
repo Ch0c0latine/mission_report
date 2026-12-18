@@ -4,29 +4,29 @@
 <templates xml:space="preserve">
     <t t-name="mission_report.MarginSliderField">
         <div class="d-flex align-items-center gap-3 o_margin_slider">
-            <span class="text-muted text-nowrap"><t t-esc="this.bounds[0]"/> %</span>
+            <span class="text-muted text-nowrap"><t t-out="this.bounds[0]"/> %</span>
             <input type="range" class="form-range flex-grow-1"
                    t-att-min="this.bounds[0]" t-att-max="this.bounds[1]" step="1"
                    t-att-value="this.value" t-att-disabled="this.props.readonly or undefined" t-att-aria-label="this.label"
                    t-on-pointerdown="this.onDragStart" t-on-pointerup="this.onDragEnd" t-on-pointercancel="this.onDragEnd"
                    t-on-input="this.onInput"/>
-            <span class="text-muted text-nowrap"><t t-esc="this.bounds[1]"/> %</span>
+            <span class="text-muted text-nowrap"><t t-out="this.bounds[1]"/> %</span>
         </div>
     </t>
     <t t-name="mission_report.SalarySliderField">
         <div class="d-flex align-items-center gap-3 o_margin_slider">
-            <span class="text-muted text-nowrap"><t t-esc="this.format(this.min)"/></span>
+            <span class="text-muted text-nowrap"><t t-out="this.format(this.min)"/></span>
             <input type="range" class="form-range flex-grow-1"
                    t-att-min="this.sliderMin" t-att-max="this.sliderMax" t-att-step="this.step"
                    t-att-value="this.value" t-att-disabled="this.props.readonly or undefined" t-att-aria-label="this.label"
                    t-on-pointerdown="this.onDragStart" t-on-pointerup="this.onDragEnd" t-on-pointercancel="this.onDragEnd"
                    t-on-input="this.onInput"/>
-            <span class="text-muted text-nowrap"><t t-esc="this.format(this.max)"/></span>
+            <span class="text-muted text-nowrap"><t t-out="this.format(this.max)"/></span>
         </div>
     </t>
     <t t-name="mission_report.RatePickField">
         <a href="#" class="o_margin_rate_pick" t-on-click="this.onClick" title="Take this daily rate">
-            <t t-esc="this.formatted"/>
+            <t t-out="this.formatted"/>
         </a>
     </t>
 </templates>

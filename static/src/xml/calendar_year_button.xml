@@ -16,11 +16,11 @@
                     <i class="oi" data-icon="arrow_back"/>
                 </button>
                 <h5 class="o_mission_navigation_title mb-0 text-nowrap">
-                    <t t-if="this.model.meta.scale === 'year'"><t t-esc="this.currentYear"/></t>
-                    <t t-elif="this.model.meta.scale === 'month'"><t t-esc="this.currentMonth"/></t>
-                    <t t-elif="this.model.meta.scale === 'week'"><t t-esc="this.weekHeader"/>
-                        <span class="o_current_week badge bg-100 rounded px-1 ms-1">Week <t t-esc="this.currentWeek"/></span></t>
-                    <t t-else=""><t t-esc="this.dayHeader"/></t>
+                    <t t-if="this.model.meta.scale === 'year'"><t t-out="this.currentYear"/></t>
+                    <t t-elif="this.model.meta.scale === 'month'"><t t-out="this.currentMonth"/></t>
+                    <t t-elif="this.model.meta.scale === 'week'"><t t-out="this.weekHeader"/>
+                        <span class="o_current_week badge bg-100 rounded px-1 ms-1">Week <t t-out="this.currentWeek"/></span></t>
+                    <t t-else=""><t t-out="this.dayHeader"/></t>
                 </h5>
                 <button t-if="!this.uiService.isSmall" class="o_calendar_button_next btn btn-secondary d-none d-md-block d-print-none"
                         title="Next" aria-label="Next" t-on-click.stop="() => this.setDate('next')">
