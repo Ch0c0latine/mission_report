@@ -39,6 +39,16 @@
                 <field name="mission_half" widget="boolean_toggle" options="{'autosave': False}"
                        invisible="entry_type != 'mission' or not mission_half_allowed"
                        readonly="state not in ('confirm', False)"/>
+                <!-- Demi-journée : matin ou après-midi, valable pour chaque jour de la plage (Odoo 20 ne
+                     montre ce choix que pour un type en demi-journées). -->
+                <field name="request_date_from_period" string="Moment of the day" widget="radio"
+                       options="{'horizontal': true}"
+                       invisible="entry_type != 'mission' or mission_duration != 'half'"
+                       readonly="state not in ('confirm', False)"/>
+                <field name="request_date_to_period" invisible="1"/>
+                <field name="duration_display" invisible="1"/>
+                <field name="request_unit_half" invisible="1"/>
+                <field name="request_unit_hours" invisible="1"/>
                 <div class="text-muted small" colspan="2"
                      invisible="entry_type != 'mission' or mission_hourly or mission_half_allowed or not project_id">
                     Mission billed per day: an entry counts whole days. Half days are allowed by the order of the

@@ -397,7 +397,8 @@ class HrLeave(models.Model):
             if vals.get('employee_id') and vals.get('request_date_from') and vals.get('request_date_to'):
                 self._mission_trim_dates(vals, self.env['hr.employee'].browse(vals['employee_id']))
             if vals.get('project_id'):
-                self._mission_prepare_duration(vals, Project.browse(vals['project_id']))
+                self._mission_prepare_duration(
+                    vals, Project.browse(vals['project_id']), self.env['hr.employee'].browse(vals.get('employee_id')))
             if vals.get('project_id') and not vals.get('work_entry_type_id'):
                 vals['work_entry_type_id'] = activity_type.id
             elif 'project_id' not in vals and vals.get('work_entry_type_id') and                     not self._is_activity_leave_type(self.env['hr.work.entry.type'].browse(vals['work_entry_type_id'])):
@@ -409,7 +410,7 @@ class HrLeave(models.Model):
         return leaves
 
     @api.model
-    def _mission_prepare_duration(self, vals, project):
+    def _mission_prepare_duration(self, vals, project, employee=None):
         """La durée d'une mission : des heures sur une mission à l'heure seulement, une demi-journée
         aussi sur une mission au jour dont l'affaire les accepte.
 
@@ -435,6 +436,20 @@ class HrLeave(models.Model):
                 vals['mission_duration'] = 'day'
         elif 'mission_duration' not in vals and (hours or half):
             vals['mission_duration'] = 'hours' if hours else 'half'
+        # Odoo 20 tient compte des heures données dès que le type est en heures : seules les heures
+        # d'une mission en heures sont gardées ; une demi-journée prend les heures de son moment.
+        final = vals.get('mission_duration', 'day')
+        if final != 'hours':
+            vals.pop('request_hour_from', None)
+            vals.pop('request_hour_to', None)
+            end = fields.Date.to_date(vals.get('request_date_to')) or day
+            if final == 'half' and employee and day:
+                period = vals.get('request_date_from_period') or 'am'
+                employee = employee.sudo()
+                vals['request_hour_from'] = employee._get_hours_for_date(
+                    day, 'afternoon' if period == 'pm' else 'morning')[0]
+                vals['request_hour_to'] = employee._get_hours_for_date(
+                    end, 'afternoon' if period == 'pm' else 'morning')[1]
 
     # Champs qui décident des journées d'une saisie : figés une fois la saisie reprise dans un
     # compte rendu soumis ou validé, ou dans une facture comptabilisée.
@@ -884,7 +899,8 @@ class HrLeave(models.Model):
             field.update_field_translations(
                 'field_description', {lang: french if lang.startswith('fr') else description for lang in langs})
         # Les libellés de champs sont mis en cache par le registre.
-        self.env.registry.clear_cache()
+        for cache_name in ('default', 'stable'):
+            self.env.transaction.invalidate_ormcache(cache_name)
 
     def action_mission_show_overview(self):
         """Situe la saisie dans la vue d'ensemble : le mois de son début, tout le monde affiché.
