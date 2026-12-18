@@ -902,6 +902,9 @@ class MissionMargin(models.Model):
         return {
             'type': 'ir.actions.act_window', 'name': _("Record the change of the conditions of the deal"),
             'res_model': 'mission.margin.condition.wizard', 'view_mode': 'form', 'target': 'new',
+            # "views": the form of the margin opens it by a call of the model (margin_form.js), which
+            # does not complete the action the way a button of a view does.
+            'views': [[False, 'form']],
             'context': {'default_margin_id': self.id}}
 
     def action_open_profitability(self):

@@ -14,6 +14,7 @@
  */
 import { EventBus } from "@odoo/owl";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
 
@@ -75,7 +76,7 @@ registry.category("actions").add("mission_report.edit_leave", (env, action) => {
             {
                 resModel: "hr.leave",
                 resId: action.params.leave_id,
-                title: "Entry",
+                title: _t("Entry"),
                 context: {
                     form_view_ref: "hr_holidays.hr_leave_view_form",
                     mission_edit: true,
@@ -87,9 +88,9 @@ registry.category("actions").add("mission_report.edit_leave", (env, action) => {
                 onRecordDeleted: (record) => {
                     // hr_holidays délègue la suppression au calendrier : ici, avec confirmation.
                     env.services.dialog.add(ConfirmationDialog, {
-                        title: "Supprimer la saisie",
-                        body: "Delete this entry permanently?",
-                        confirmLabel: "Delete",
+                        title: _t("Delete the entry"),
+                        body: _t("Delete this entry permanently?"),
+                        confirmLabel: _t("Delete"),
                         confirm: async () => {
                             await orm.unlink("hr.leave", [record.resId]);
                             close();

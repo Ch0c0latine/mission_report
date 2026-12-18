@@ -1429,11 +1429,21 @@ msgid "Default billing"
 msgstr "Facturation par défaut"
 
 #. module: mission_report
+#. odoo-javascript
+#: code:addons/mission_report/static/src/js/leave_edit_action.js:0
 #: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_report_calendar_view_form_inherit_mission_report
 msgid "Delete"
 msgstr "Supprimer"
 
 #. module: mission_report
+#. odoo-javascript
+#: code:addons/mission_report/static/src/js/leave_edit_action.js:0
+msgid "Delete the entry"
+msgstr "Supprimer la saisie"
+
+#. module: mission_report
+#. odoo-javascript
+#: code:addons/mission_report/static/src/js/leave_edit_action.js:0
 #: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_report_calendar_view_form_inherit_mission_report
 msgid "Delete this entry permanently?"
 msgstr "Supprimer définitivement cette saisie ?"
@@ -1669,6 +1679,8 @@ msgid "Entries"
 msgstr "Saisies"
 
 #. module: mission_report
+#. odoo-javascript
+#: code:addons/mission_report/static/src/js/leave_edit_action.js:0
 #: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_report_calendar_view_form_inherit_mission_report
 msgid "Entry"
 msgstr "Saisie"
