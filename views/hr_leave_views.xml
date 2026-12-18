@@ -95,7 +95,7 @@
                 <attribute name="invisible">(work_entry_type_request_unit == 'hour' and entry_type != 'mission') or (entry_type == 'mission' and mission_duration == 'hours')</attribute>
             </xpath>
             <xpath expr="//field[@name='request_date_hour_from']/parent::div" position="attributes">
-                <attribute name="invisible">work_entry_type_request_unit != 'hour' or (entry_type == 'mission' and mission_duration != 'hours')</attribute>
+                <attribute name="invisible">(entry_type == 'mission' and mission_duration != 'hours') or (entry_type != 'mission' and work_entry_type_request_unit != 'hour')</attribute>
             </xpath>
             <xpath expr="//field[@name='number_of_hours']" position="attributes">
                 <attribute name="readonly">state != 'confirm' or work_entry_type_request_unit != 'hour' or (entry_type == 'mission' and mission_duration != 'hours')</attribute>
