@@ -403,9 +403,9 @@ class MissionActivityReport(models.Model):
                     })
                 else:
                     value = per_day
-                    line = absences.setdefault(entry.holiday_status_id.id, {
-                        'leave_type_id': entry.holiday_status_id.id,
-                        'label': entry.holiday_status_id.display_name,
+                    line = absences.setdefault(entry.work_entry_type_id.id, {
+                        'leave_type_id': entry.work_entry_type_id.id,
+                        'label': entry.work_entry_type_id.display_name,
                         'values': {},
                     })
                     absence_days.add(day)
@@ -467,7 +467,7 @@ class MissionActivityReport(models.Model):
     def _get_working_weekdays(self, employee):
         """Weekdays (0 = Monday) the employee's working schedule works."""
         calendar_ = employee.resource_calendar_id or employee.company_id.resource_calendar_id
-        attendances = calendar_.attendance_ids.filtered(lambda att: not att.display_type) \
+        attendances = calendar_.attendance_ids.filtered(lambda att: not getattr(att, 'display_type', False)) \
             if calendar_ else False
         if not attendances:
             # Flexible hours or no schedule: Monday to Friday.

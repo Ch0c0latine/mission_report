@@ -26,8 +26,8 @@ class HrLeave(models.Model):
 
     # "Type of entry" : le type vaut "Activity" pour une mission. Le formulaire,
     # où le champ n'apparaît qu'en mode congé, affiche "Time off".
-    holiday_status_id = fields.Many2one(
-        'hr.leave.type',
+    work_entry_type_id = fields.Many2one(
+        'hr.work.entry.type',
         string='Type of entry',
         required=False,
         default=False,
@@ -100,21 +100,21 @@ class HrLeave(models.Model):
         if self.project_id and self.mission_half != (self.mission_duration == 'half'):
             self.mission_duration = 'half' if self.mission_half else 'day'
 
-    @api.depends('leave_type_request_unit', 'project_id', 'mission_duration')
+    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration')
     def _compute_request_unit_half(self):
         missions = self.filtered('project_id')
         super(HrLeave, self - missions)._compute_request_unit_half()
         for leave in missions:
             leave.request_unit_half = leave.mission_duration == 'half'
 
-    @api.depends('leave_type_request_unit', 'project_id', 'mission_duration')
+    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration')
     def _compute_request_unit_hours(self):
         missions = self.filtered('project_id')
         super(HrLeave, self - missions)._compute_request_unit_hours()
         for leave in missions:
             leave.request_unit_hours = leave.mission_duration == 'hours'
 
-    @api.depends('number_of_hours', 'number_of_days', 'leave_type_request_unit', 'project_id',
+    @api.depends('number_of_hours', 'number_of_days', 'work_entry_type_request_unit', 'project_id',
                  'request_date_from')
     def _compute_duration_display(self):
         # Le type « Activité » est en heures : une mission au jour s'affiche tout de même en jours.
@@ -127,10 +127,10 @@ class HrLeave(models.Model):
                 leave.duration_display = "%g %s" % (
                     float_round(leave.number_of_days, precision_digits=2), _("days"))
 
-    def _get_durations(self, check_leave_type=True, resource_calendar=None):
+    def _get_durations(self, check_work_entry_type=True, resource_calendar=None):
         # Une demi-journée de mission compte la moitié des heures du jour, quelle que soit la
         # coupure du calendrier entre le matin et l'après-midi.
-        result = super()._get_durations(check_leave_type=check_leave_type, resource_calendar=resource_calendar)
+        result = super()._get_durations(check_work_entry_type=check_work_entry_type, resource_calendar=resource_calendar)
         # Des heures saisies, comptées telles quelles quand la société le demande (heures hors horaire).
         for leave in self.filtered(lambda l: l.project_id and l._mission_counts_all_hours() and l.date_from and l.date_to):
             days, _hours = result[leave.id]
@@ -266,10 +266,10 @@ class HrLeave(models.Model):
         if self.project_id not in projects:
             self.project_id = projects[:1]
 
-    @api.depends('project_id', 'holiday_status_id')
+    @api.depends('project_id', 'work_entry_type_id')
     def _compute_entry_type(self):
         for record in self:
-            if record.holiday_status_id and not self._is_activity_leave_type(record.holiday_status_id):
+            if record.work_entry_type_id and not self._is_activity_leave_type(record.work_entry_type_id):
                 record.entry_type = 'leave'
             else:
                 record.entry_type = 'mission'
@@ -278,19 +278,19 @@ class HrLeave(models.Model):
     def _onchange_entry_type(self):
         if self.entry_type == 'leave':
             self.project_id = False
-            if not self.holiday_status_id or self._is_activity_leave_type(self.holiday_status_id):
-                self.holiday_status_id = self.env['hr.leave.type'].search([], limit=1)
+            if not self.work_entry_type_id or self._is_activity_leave_type(self.work_entry_type_id):
+                self.work_entry_type_id = self.env['hr.work.entry.type'].search([], limit=1)
         else:
-            self.holiday_status_id = False
+            self.work_entry_type_id = False
             if not self.project_id:
                 self.project_id = self.available_project_ids[:1]
 
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
-        if 'holiday_status_id' in res:
-            res['holiday_status_id'] = False
-        if 'project_id' in fields_list and not res.get('project_id')                 and not self.env.context.get('default_holiday_status_id'):
+        if 'work_entry_type_id' in res:
+            res['work_entry_type_id'] = False
+        if 'project_id' in fields_list and not res.get('project_id')                 and not self.env.context.get('default_work_entry_type_id'):
             employee = self.env['hr.employee'].browse(res.get('employee_id'))                 or self.env.user.employee_id
             res['project_id'] = self._mission_projects_for_period(
                 employee, res.get('request_date_from'), res.get('request_date_to'))[:1].id or False
@@ -319,11 +319,14 @@ class HrLeave(models.Model):
         leave_type = self.env.ref('mission_report.hr_leave_type_activite', raise_if_not_found=False)
         if leave_type and not leave_type.requires_allocation:
             return leave_type
-        leave_type = self.env['hr.leave.type'].with_context(active_test=False).search(
+        leave_type = self.env['hr.work.entry.type'].with_context(active_test=False).search(
             [('name', 'in', ACTIVITY_TYPE_NAMES), ('requires_allocation', '=', False)], limit=1)
         if not leave_type:
-            leave_type = self.env['hr.leave.type'].create({
+            leave_type = self.env['hr.work.entry.type'].create({
                 'name': 'Activity',
+                'code': 'MISSION_ACTIVITY',
+                'count_as': 'absence',
+                'time_off_selectable': False,
                 'requires_allocation': False,
                 'leave_validation_type': 'no_validation',
                 'request_unit': 'hour',
@@ -382,9 +385,9 @@ class HrLeave(models.Model):
                 self._mission_trim_dates(vals, self.env['hr.employee'].browse(vals['employee_id']))
             if vals.get('project_id'):
                 self._mission_prepare_duration(vals, Project.browse(vals['project_id']))
-            if vals.get('project_id') and not vals.get('holiday_status_id'):
-                vals['holiday_status_id'] = activity_type.id
-            elif 'project_id' not in vals and vals.get('holiday_status_id') and                     not self._is_activity_leave_type(self.env['hr.leave.type'].browse(vals['holiday_status_id'])):
+            if vals.get('project_id') and not vals.get('work_entry_type_id'):
+                vals['work_entry_type_id'] = activity_type.id
+            elif 'project_id' not in vals and vals.get('work_entry_type_id') and                     not self._is_activity_leave_type(self.env['hr.work.entry.type'].browse(vals['work_entry_type_id'])):
                 # Un congé créé par code (congé groupé, import) : pas de mission par défaut.
                 vals['project_id'] = False
         leaves = super().create(vals_list)
@@ -582,13 +585,13 @@ class HrLeave(models.Model):
         # (e.g. created before _get_default_activity_leave_type started avoiding
         # writes to existing types) *before* the real write, so Odoo's own
         # validation logic (which runs on every save, not just when
-        # holiday_status_id itself changes) doesn't see the stale value.
-        if 'holiday_status_id' not in vals:
+        # work_entry_type_id itself changes) doesn't see the stale value.
+        if 'work_entry_type_id' not in vals:
             activity_type = self._get_default_activity_leave_type()
             for record in self:
                 project_id = vals.get('project_id', record.project_id.id)
-                if project_id and record.holiday_status_id != activity_type:
-                    super(HrLeave, record).write({'holiday_status_id': activity_type.id})
+                if project_id and record.work_entry_type_id != activity_type:
+                    super(HrLeave, record).write({'work_entry_type_id': activity_type.id})
         internal = self.env.context.get(INTERNAL_KEY) == INTERNAL
         if not internal and any(f in vals for f in self.MISSION_LOCK_FIELDS):
             self.filtered(lambda leave: leave.state not in ('refuse', 'cancel'))._mission_check_unlocked()
@@ -614,7 +617,7 @@ class HrLeave(models.Model):
     @api.onchange('project_id')
     def _onchange_project_id(self):
         if self.project_id:
-            self.holiday_status_id = False
+            self.work_entry_type_id = False
 
     @api.onchange('request_unit_half', 'mission_duration', 'request_date_from_period')
     def _onchange_mission_half_day_period(self):
@@ -642,16 +645,16 @@ class HrLeave(models.Model):
                 "\"Half days\" box of the order, hours an order billed per hour (\"Billing\" field).",
                 record.project_id.display_name))
 
-    @api.onchange('holiday_status_id')
-    def _onchange_holiday_status_id(self):
-        if self.holiday_status_id and not self._is_activity_leave_type(self.holiday_status_id):
+    @api.onchange('work_entry_type_id')
+    def _onchange_work_entry_type_id(self):
+        if self.work_entry_type_id and not self._is_activity_leave_type(self.work_entry_type_id):
             self.project_id = False
 
-    @api.constrains('project_id', 'holiday_status_id')
+    @api.constrains('project_id', 'work_entry_type_id')
     def _check_mission_or_leave_exclusive(self):
         for record in self:
             is_mission = bool(record.project_id)
-            is_leave = bool(record.holiday_status_id) and not self._is_activity_leave_type(record.holiday_status_id)
+            is_leave = bool(record.work_entry_type_id) and not self._is_activity_leave_type(record.work_entry_type_id)
             if is_mission == is_leave:
                 raise ValidationError(
                     _("An entry must have either a Mission or a Time off, not both nor neither.")
@@ -722,7 +725,7 @@ class HrLeave(models.Model):
             if index % 2 == 0:
                 pattern += re.escape(part)
             elif part == 'leave_type':
-                pattern += re.escape(self.holiday_status_id.display_name or '')
+                pattern += re.escape(self.work_entry_type_id.display_name or '')
             else:
                 pattern += '.+?'
         return bool(re.fullmatch(pattern, text.strip()))
@@ -821,7 +824,7 @@ class HrLeave(models.Model):
     _RENAMED_FIELDS = (
         # Title of the filter of the entry calendar, which only reads the label of the
         # field: "Time Off Type" of hr_holidays.
-        ('hr.leave', 'holiday_status_id'),
+        ('hr.leave', 'work_entry_type_id'),
     )
     # The names above, in French (the translation files of the module do not reach the records
     # of another module). The other languages read the English name.
@@ -837,7 +840,7 @@ class HrLeave(models.Model):
         'hr_holidays.hr_leave_action_my': "Mes saisies",
         'hr_holidays.hr_leave_action_action_approve_department': "Saisies",
         'hr_holidays.action_hr_holidays_dashboard': "Vue d'ensemble",
-        'hr.leave,holiday_status_id': "Type de saisie",
+        'hr.leave,work_entry_type_id': "Type de saisie",
     }
 
     @api.model

@@ -14,7 +14,7 @@
                         invisible="not project_id or state == 'cancel'"
                         groups="sales_team.group_sale_salesman"/>
             </xpath>
-            <xpath expr="//field[@name='order_line']/list/field[@name='name']" position="after">
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="after">
                 <field name="mission_period_start" optional="hide"/>
                 <field name="mission_period_end" optional="hide"/>
                 <field name="mission_qty_manual" optional="hide"/>

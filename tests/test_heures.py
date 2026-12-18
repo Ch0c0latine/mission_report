@@ -758,7 +758,7 @@ class TestHeures(TransactionCase):
         self.env.cr.execute("UPDATE hr_leave_type SET request_unit = 'day' WHERE id = %s", (activity.id,))
         self.env.invalidate_all()
         entry = self._entry(self.project_d, '2031-05-12', '2031-05-13')
-        self.assertEqual(entry.holiday_status_id, activity)
+        self.assertEqual(entry.work_entry_type_id, activity)
         self.env.flush_all()
         before = entry.read(['date_from', 'date_to', 'number_of_days', 'number_of_hours',
                              'duration_display', 'request_unit_hours', 'request_unit_half'])[0]

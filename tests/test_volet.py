@@ -25,10 +25,10 @@ class TestVolet(TestSaleDelivery):
         self.assertEqual(days, {(2031, 5): 19.0})
 
     def test_working_days_skip_the_leaves_already_booked(self):
-        leave_type = self.env['hr.leave.type'].create({
+        leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé test', 'requires_allocation': False, 'leave_validation_type': 'no_validation'})
         self.env['hr.leave'].create({
-            'employee_id': self.employee.id, 'holiday_status_id': leave_type.id,
+            'employee_id': self.employee.id, 'work_entry_type_id': leave_type.id,
             'request_date_from': '2031-05-19', 'request_date_to': '2031-05-20'})
         days = work_days_by_month(self.env, self.employee, date(2031, 5, 1), date(2031, 5, 31))
         self.assertEqual(days, {(2031, 5): 17.0})

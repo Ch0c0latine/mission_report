@@ -149,7 +149,7 @@ class TestMissionOrders(TestSaleDelivery):
             action['domain'], ['number_of_days:sum'], ['employee_id']), [])
 
     def test_the_overview_calendar_colour_field_is_readable_by_every_user(self):
-        field = self.env['hr.leave.report.calendar']._fields['holiday_status_id']
+        field = self.env['hr.leave.report.calendar']._fields['work_entry_type_id']
         self.assertEqual(field.groups, 'base.group_user')
 
     def _report_row(self, leave):

@@ -17,13 +17,13 @@
                  (Mission = valeur par défaut). Boutons radio : contrairement à boolean_toggle, ça
                  n'enregistre pas instantanément au clic (ce qui entrait en course avec la mise à
                  jour de Mission/Congé et déclenchait l'erreur de validation). -->
-            <xpath expr="//div[@name='title']" position="before">
+            <xpath expr="//div[hasclass('o_hr_leave_content')]" position="before">
                 <field name="entry_type" widget="radio" options="{'horizontal': true}" nolabel="1" class="mb-2"/>
             </xpath>
 
             <!-- Mission (+ Client dérivé), visible seulement en mode Mission. Limitée aux projets
                  ayant au moins une tâche assignée à l'employé de la saisie. -->
-            <xpath expr="//field[@name='holiday_status_id']" position="before">
+            <xpath expr="//label[@for='work_entry_type_id']/parent::div" position="before">
                 <field name="employee_id" position="move"/>
                 <field name="available_project_ids" invisible="1"/>
                 <field name="project_id" string="Mission" invisible="entry_type != 'mission'"
@@ -48,8 +48,13 @@
             </xpath>
 
             <!-- Congé : renommage + visible seulement en mode Congé -->
-            <xpath expr="//field[@name='holiday_status_id']" position="attributes">
+            <xpath expr="//field[@name='work_entry_type_id']" position="attributes">
+                <attribute name="invisible">entry_type != 'leave'</attribute>
+            </xpath>
+            <xpath expr="//label[@for='work_entry_type_id']" position="attributes">
                 <attribute name="string">Time off</attribute>
+            </xpath>
+            <xpath expr="//label[@for='work_entry_type_id']/parent::div" position="attributes">
                 <attribute name="invisible">entry_type != 'leave'</attribute>
             </xpath>
 
@@ -76,21 +81,17 @@
                 <attribute name="class" remove="col-md-6" separator=" "/>
             </xpath>
 
-            <!-- Une mission en demi-journée : un seul sélecteur, matin ou après-midi, valable pour
-                 chaque jour de la plage ; celui de la dernière date est masqué et suit le premier.
-                 Un congé garde les deux (premier jour l'après-midi, dernier jour le matin). -->
-            <xpath expr="//field[@name='request_date_to_period']" position="attributes">
-                <attribute name="invisible">not request_unit_half or entry_type == 'mission'</attribute>
+            <!-- Dates d'une mission : des dates simples, sauf pour des heures saisies (mission à l'heure), où
+                 Odoo propose ses dates avec heures. La durée d'une mission passe par mission_duration (journée,
+                 demi-journée, heures), et non par le sélecteur de durée d'Odoo, réservé aux congés. -->
+            <xpath expr="//div[@id='full_date']" position="attributes">
+                <attribute name="invisible">(work_entry_type_request_unit == 'hour' and entry_type != 'mission') or (entry_type == 'mission' and mission_duration == 'hours')</attribute>
             </xpath>
-
-            <!-- Un congé en demi-journées sur plusieurs jours : deux sélecteurs, celui du premier jour
-                 et celui du dernier, que le libellé d'Odoo (« Période de la journée ») ne distingue pas. -->
-            <xpath expr="//label[@for='request_date_from_period']" position="attributes">
-                <attribute name="invisible">not request_unit_half or (entry_type == 'leave' and request_date_from != request_date_to)</attribute>
+            <xpath expr="//field[@name='request_date_hour_from']/parent::div" position="attributes">
+                <attribute name="invisible">work_entry_type_request_unit != 'hour' or (entry_type == 'mission' and mission_duration != 'hours')</attribute>
             </xpath>
-            <xpath expr="//label[@for='request_date_from_period']" position="after">
-                <label for="request_date_from_period" string="First and last day"
-                       invisible="not request_unit_half or entry_type == 'mission' or request_date_from == request_date_to"/>
+            <xpath expr="//field[@name='number_of_hours']" position="attributes">
+                <attribute name="readonly">state != 'confirm' or work_entry_type_request_unit != 'hour' or (entry_type == 'mission' and mission_duration != 'hours')</attribute>
             </xpath>
 
             <!-- Pas de <footer> ici : on laisse le pied de page natif d'hr_holidays (dont le bouton
@@ -130,7 +131,7 @@
         <field name="arch" type="xml">
             <xpath expr="//div[hasclass('o_hr_holidays_name')]" position="inside">
                 <a type="object" name="action_mission_show_overview" class="small d-block mt-1">
-                    <i class="fa fa-calendar me-1" role="img" aria-label="Calendar"/>See in the overview
+                    <i class="oi me-1" data-icon="calendar_month" role="img" aria-label="Calendar"/>See in the overview
                 </a>
             </xpath>
         </field>
@@ -148,7 +149,7 @@
             </xpath>
             <!-- Un lien par ligne vers la vue d'ensemble, sur le mois de la saisie. -->
             <xpath expr="//field[@name='state']" position="after">
-                <button name="action_mission_show_overview" type="object" icon="fa-calendar"
+                <button name="action_mission_show_overview" type="object" icon="calendar_month"
                         title="See in the overview" string="See in the overview"/>
             </xpath>
             <!-- La colonne du type de saisie (Activité pour une mission) garde le

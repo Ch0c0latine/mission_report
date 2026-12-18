@@ -47,7 +47,7 @@ class TestActivityReport(TransactionCase):
         for project in (cls.project_a, cls.project_b):
             cls.env['project.task'].create({
                 'name': 'Task', 'project_id': project.id, 'user_ids': [(6, 0, cls.user.ids)]})
-        cls.leave_type = cls.env['hr.leave.type'].create({
+        cls.leave_type = cls.env['hr.work.entry.type'].create({
             'name': 'Report test time off',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
@@ -67,7 +67,7 @@ class TestActivityReport(TransactionCase):
         return cls.env['hr.leave'].create({
             'employee_id': cls.employee.id,
             'project_id': project.id if project else False,
-            'holiday_status_id': False if project else cls.leave_type.id,
+            'work_entry_type_id': False if project else cls.leave_type.id,
             'request_date_from': date_from,
             'request_date_to': date_to,
         })

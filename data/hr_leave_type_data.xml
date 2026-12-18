@@ -2,7 +2,7 @@
 <!-- Copyright 2026 T.T.C. SAS
      License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0). -->
 <odoo>
-    <!-- Type de congé interne servant de marqueur pour les saisies de Mission.
+    <!-- Type de temps interne servant de marqueur pour les saisies de Mission.
          noupdate="1" : recréé automatiquement s'il a été supprimé, mais jamais
          modifié une fois qu'il existe (Odoo interdit de changer certains
          réglages d'un type de congé déjà référencé par des congés).
@@ -10,8 +10,11 @@
          demi-journée ou des heures personnalisées ; une base existante le reçoit
          de migrations/19.0.2.3.0. -->
     <data noupdate="1">
-        <record id="hr_leave_type_activite" model="hr.leave.type">
+        <record id="hr_leave_type_activite" model="hr.work.entry.type">
             <field name="name">Activity</field>
+            <field name="code">MISSION_ACTIVITY</field>
+            <field name="count_as">absence</field>
+            <field name="time_off_selectable" eval="False"/>
             <field name="requires_allocation" eval="False"/>
             <field name="leave_validation_type">no_validation</field>
             <field name="request_unit">hour</field>

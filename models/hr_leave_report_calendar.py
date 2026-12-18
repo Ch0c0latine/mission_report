@@ -11,12 +11,12 @@ class HrLeaveReportCalendar(models.Model):
     # Le calendrier colore chaque saisie selon son type : le champ doit être lisible par tous
     # ceux qui ouvrent la vue d'ensemble (Odoo le réserve aux officiers congés, d'où une erreur
     # d'accès pour un simple responsable). Le nom du type figure déjà dans le titre de la saisie.
-    holiday_status_id = fields.Many2one(groups='base.group_user')
+    work_entry_type_id = fields.Many2one(groups='base.group_user')
 
     mission_day_start = fields.Float(compute='_compute_mission_day_span')
     mission_day_end = fields.Float(compute='_compute_mission_day_span')
 
-    @api.depends('employee_id', 'start_datetime')
+    @api.depends('employee_id', 'request_date_from')
     def _compute_mission_day_span(self):
         """Début et fin de la journée de travail du salarié, ce jour-là (8 h-17 h à défaut) : le
         calendrier y place les barres d'une demi-journée ou d'heures."""
@@ -24,10 +24,10 @@ class HrLeaveReportCalendar(models.Model):
             start, end = 8.0, 17.0
             employee = row.sudo().employee_id
             calendar = employee.resource_calendar_id
-            if calendar and row.start_datetime:
-                day = fields.Datetime.context_timestamp(row.sudo(), row.start_datetime).weekday()
+            if calendar and row.request_date_from:
+                day = row.request_date_from.weekday()
                 attendances = calendar.attendance_ids.filtered(
-                    lambda a: a.dayofweek == str(day) and not a.display_type)
+                    lambda a: a.dayofweek == str(day) and not getattr(a, 'display_type', False))
                 if attendances:
                     start = min(attendances.mapped('hour_from'))
                     end = max(attendances.mapped('hour_to'))
@@ -42,7 +42,7 @@ class HrLeaveReportCalendar(models.Model):
             leave = entry.sudo().leave_id
             if not leave:
                 continue
-            what = leave.project_id.name if leave.project_id else leave.holiday_status_id.name
+            what = leave.project_id.name if leave.project_id else leave.work_entry_type_id.name
             entry.name = "%s · %s : %s" % (entry.employee_id.name, what or '', leave.duration_display or '')
 
     def action_mission_edit(self, reopened=False):
