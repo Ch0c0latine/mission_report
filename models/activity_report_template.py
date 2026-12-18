@@ -26,6 +26,8 @@ from copy import copy
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from .odoo_compat import binary_bytes
+
 _logger = logging.getLogger(__name__)
 
 #: Values a line column can receive.
@@ -154,7 +156,7 @@ class MissionActivityReportTemplate(models.Model):
         """Blank workbook laid out after the template's settings and mappings."""
         for template in self:
             template.with_context(mission_report_blank_file=True).write({
-                'file': base64.b64encode(template._blank_workbook()),
+                'file': base64.b64encode(template._blank_workbook()).decode(),
                 'filename': "%s.xlsx" % re.sub(r'[\\/:*?"<>|]+', '-', template.name),
                 'file_generated': True,
             })
@@ -424,7 +426,7 @@ class MissionActivityReportTemplate(models.Model):
             raise UserError(_("Template “%s” has no Excel file.", self.name))
 
         data = report._get_render_data(partner_id=partner_id if self.kind == 'client' else None)
-        book = openpyxl.load_workbook(io.BytesIO(base64.b64decode(self.file)))
+        book = openpyxl.load_workbook(io.BytesIO(binary_bytes(self.file)))
         sheet = book[self.sheet_name] if self.sheet_name else book.worksheets[0]
         first_day = column_index_from_string(self.first_day_column.strip().upper())
         days = data['days']
