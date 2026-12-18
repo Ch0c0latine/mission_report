@@ -1,5 +1,6 @@
 id,name,model_id,group_id/id,operation,domain
-access_hr_leave_user_mission_report,hr.leave.user.mission_report,hr.leave,base.group_user,cru,
+access_hr_leave_user_mission_report,hr.leave.user.mission_report,hr.leave,base.group_user,r,"[('employee_id.user_id', '=', user.id)]"
+access_hr_leave_user_edit_mission_report,hr.leave.user.edit.mission_report,hr.leave,base.group_user,cu,"['|', '&', ('employee_id.user_id', '=', user.id), ('state', 'not in', ['validate', 'validate1']), '&', ('validation_type', 'in', ['manager', 'both', 'no_validation']), ('employee_id.leave_manager_id', '=', user.id)]"
 access_hr_leave_manager_mission_report,hr.leave.manager.mission_report,hr.leave,hr_holidays.group_hr_holidays_user,crud,
 access_mission_activity_report_user,mission.activity.report.user,mission.activity.report,base.group_user,crud,"['|', '|', ('employee_id.user_id', '=', user.id), ('employee_id.leave_manager_id', '=', user.id), ('employee_id.parent_id.user_id', '=', user.id)]"
 access_mission_activity_report_template_user,mission.activity.report.template.user,mission.activity.report.template,base.group_user,r,
