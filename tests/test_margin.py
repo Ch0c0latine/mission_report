@@ -439,6 +439,10 @@ class TestMargin(TransactionCase):
         sheet.action_restore_order_conditions()
         self.assertAlmostEqual(sheet.daily_rate, 500.0)
         self.assertFalse(sheet.order_gap)
+        # The window of the change is opened by a call of the model: the action carries its views.
+        action = sheet.action_open_conditions_wizard()
+        self.assertEqual(action['views'], [[False, 'form']])
+        self.assertEqual(action['res_model'], 'mission.margin.condition.wizard')
         # A change recorded in a confirmed order needs its note.
         sheet.order_id.action_confirm()
         sheet.daily_rate = 550.0

@@ -254,6 +254,16 @@ class TestMissionOrders(TestSaleDelivery):
         leave.action_mission_restore()
         self.assertEqual(leave.state, 'validate')
 
+    def test_approving_an_approved_entry_again_is_not_an_error(self):
+        # The "Approve" button of the window and the restore made as it closes can both approve.
+        leave = self.env['hr.leave'].search([('project_id', '=', self.project_a.id), ('state', '=', 'validate')], limit=1)
+        self._report_row(leave).action_mission_reopen()
+        leave.action_approve()
+        self.assertEqual(leave.state, 'validate')
+        leave.action_mission_restore()
+        leave.action_approve()
+        self.assertEqual(leave.state, 'validate')
+
     def test_a_half_day_mission_over_several_days_counts_every_half_day(self):
         leave = self.env['hr.leave'].search([('project_id', '=', self.project_a.id)], limit=1)
         full = leave._mission_hours_by_day()
