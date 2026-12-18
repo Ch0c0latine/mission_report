@@ -52,21 +52,18 @@ class HrEmployee(models.Model):
 
     def _compute_presence_icon(self):
         super()._compute_presence_icon()
-        on_leave = self.filtered(
-            lambda employee: employee.hr_icon_display in (
-                'presence_holiday_absent', 'presence_holiday_present'))
-        if not on_leave:
-            return
-        on_mission = on_leave._get_current_entries()._get_mission_only_employees()
-        (on_leave & on_mission).update({
+        # Odoo 20 ne compte comme absence que les types d'absence : une mission, temps de travail, ne passe
+        # plus l'employé « En congé ». Le badge dédié est posé pour toute mission en cours qui n'est pas
+        # doublée d'un congé (un congé l'emporte, voir _get_mission_only_employees).
+        on_mission = self._get_current_entries()._get_mission_only_employees()
+        (self & on_mission).update({
             'hr_icon_display': 'presence_holiday_activity',
         })
 
     def _compute_leave_status(self):
         # leave_date_to est le jour de retour d'un congé. Discuss l'affiche en
-        # "De retour le ..." (carte d'avatar, bandeau de conversation, mentions) :
-        # sans objet pour un salarié en mission, qui travaille. is_absent reste
-        # vrai : c'est lui qui déclenche le badge de présence.
+        # « Utilisateur en congé » (carte d'avatar, bandeau de conversation, mentions) :
+        # sans objet pour un salarié en mission, qui travaille.
         super()._compute_leave_status()
         on_mission = self._get_current_entries()._get_mission_only_employees()
         (self & on_mission).update({

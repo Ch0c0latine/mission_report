@@ -4,7 +4,7 @@
 <odoo>
     <record id="mail_activity_type_report" model="mail.activity.type">
         <field name="name">Activity report</field>
-        <field name="icon">fa-calendar-check-o</field>
+        <field name="icon">event_available</field>
         <field name="res_model">mission.activity.report</field>
         <field name="delay_count">0</field>
     </record>

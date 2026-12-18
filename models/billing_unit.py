@@ -83,7 +83,7 @@ class SaleOrder(models.Model):
             else:
                 wrong = lines.filtered(lambda l: hour and l.product_uom_id == hour)
                 text = _("Order billed per day: these service lines are in hours: %s.")
-            order.mission_unit_warning = text % ", ".join(wrong.mapped('name')) if wrong else False
+            order.mission_unit_warning = text % ", ".join(wrong.mapped(lambda l: l.product_id.display_name or l.name)) if wrong else False
 
     def mission_unit_label(self, plural=False):
         """« jour » ou « jours », « heure » ou « heures », selon l'unité de l'affaire."""

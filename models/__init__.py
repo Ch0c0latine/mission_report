@@ -3,7 +3,6 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 from . import hr_leave
 from . import hr_employee
-from . import res_users
 from . import public_holiday_wizard
 from . import activity_report
 from . import activity_report_sale

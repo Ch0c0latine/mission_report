@@ -26,7 +26,7 @@
                  couleur, chaque type de congé d'une autre ; le nom dit qui. -->
             <xpath expr="//calendar" position="attributes">
                 <attribute name="string">Entries</attribute>
-                <attribute name="color">holiday_status_id</attribute>
+                <attribute name="color">work_entry_type_id</attribute>
                 <!-- Un jour ou une plage cliqués créent une saisie (voir overview_calendar.js). -->
                 <attribute name="create">1</attribute>
             </xpath>
@@ -48,7 +48,7 @@
                  couleur, chaque type de congé d'une autre ; le nom dit qui. -->
             <xpath expr="//calendar" position="attributes">
                 <attribute name="string">Entries</attribute>
-                <attribute name="color">holiday_status_id</attribute>
+                <attribute name="color">work_entry_type_id</attribute>
                 <attribute name="create">1</attribute>
             </xpath>
         </field>
@@ -63,11 +63,19 @@
             <xpath expr="//form" position="attributes">
                 <attribute name="string">Entry</attribute>
             </xpath>
-            <!-- Un ruban d'état aussi pour une saisie soumise, en attente d'approbation. -->
-            <xpath expr="//widget[@name='web_ribbon']" position="before">
-                <widget name="web_ribbon" title="Submitted" bg_color="text-bg-warning"
-                        invisible="state not in ('confirm', 'validate1')"/>
+            <!-- "Type de congés" : le type vaut "Activity" pour une mission. -->
+            <xpath expr="//field[@name='work_entry_type_id']" position="attributes">
+                <attribute name="string">Type of entry</attribute>
             </xpath>
+        </field>
+    </record>
+
+    <!-- Les boutons de la popup, dans la vue à pied de page d'Odoo (celle qu'ouvre le calendrier). -->
+    <record id="hr_leave_report_calendar_view_form_footer_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.report.calendar.view.form.footer.inherit.mission.report</field>
+        <field name="model">hr.leave.report.calendar</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_report_calendar_view_form_with_footer"/>
+        <field name="arch" type="xml">
             <!-- Modifier (fiche complète) ; supprimer, seulement une saisie refusée ou annulée. -->
             <xpath expr="//footer" position="inside">
                 <button name="action_mission_edit" string="Edit" type="object" close="1"
@@ -78,10 +86,6 @@
                 <button name="action_mission_delete" string="Delete" type="object" close="1"
                         class="btn-danger ms-auto" invisible="state not in ('refuse', 'cancel')"
                         confirm="Delete this entry permanently?"/>
-            </xpath>
-            <!-- "Type de congés" : le type vaut "Activity" pour une mission. -->
-            <xpath expr="//field[@name='holiday_status_id']" position="attributes">
-                <attribute name="string">Type of entry</attribute>
             </xpath>
         </field>
     </record>

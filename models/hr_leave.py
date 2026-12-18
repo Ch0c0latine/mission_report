@@ -26,8 +26,8 @@ class HrLeave(models.Model):
 
     # "Type of entry" : le type vaut "Activity" pour une mission. Le formulaire,
     # où le champ n'apparaît qu'en mode congé, affiche "Time off".
-    holiday_status_id = fields.Many2one(
-        'hr.leave.type',
+    work_entry_type_id = fields.Many2one(
+        'hr.work.entry.type',
         string='Type of entry',
         required=False,
         default=False,
@@ -50,6 +50,9 @@ class HrLeave(models.Model):
     available_project_ids = fields.Many2many(
         'project.project',
         compute='_compute_available_project_ids',
+        # Odoo 20 écarte à la lecture les projets que l'utilisateur ne voit pas ; un projet à l'invitation
+        # reste proposé au responsable qui saisit pour un salarié.
+        bypass_search_access=True,
         help="Projects with at least one task assigned to the employee of this entry."
     )
     entry_type = fields.Selection(
@@ -61,7 +64,9 @@ class HrLeave(models.Model):
     )
     # Mission facturée à l'heure : la saisie compte des heures. Le type « Activité » est en
     # heures, mais une mission prend par défaut des journées entières ; la durée choisie ici
-    # donne la demi-journée ou les heures personnalisées d'Odoo (request_unit_half/hours).
+    # donne la demi-journée ou les heures personnalisées. Odoo 20 n'a plus les cases
+    # request_unit_half / request_unit_hours : elles sont reprises ici, calculées, pour que les
+    # écrans, les rapports et les appels existants gardent la même lecture.
     mission_hourly = fields.Boolean(
         string="Mission billed per hour", compute='_compute_mission_hourly',
         help="The mission is billed per hour at the date of the entry.")
@@ -100,21 +105,33 @@ class HrLeave(models.Model):
         if self.project_id and self.mission_half != (self.mission_duration == 'half'):
             self.mission_duration = 'half' if self.mission_half else 'day'
 
-    @api.depends('leave_type_request_unit', 'project_id', 'mission_duration')
-    def _compute_request_unit_half(self):
-        missions = self.filtered('project_id')
-        super(HrLeave, self - missions)._compute_request_unit_half()
-        for leave in missions:
-            leave.request_unit_half = leave.mission_duration == 'half'
+    request_unit_half = fields.Boolean(
+        string="Half day", compute='_compute_request_unit_flags', inverse='_inverse_request_unit_flags',
+        help="Half day: a mission entry counts half of the day, morning or afternoon.")
+    request_unit_hours = fields.Boolean(
+        string="Custom hours", compute='_compute_request_unit_flags', inverse='_inverse_request_unit_flags',
+        help="Hours: the entry counts the hours entered.")
 
-    @api.depends('leave_type_request_unit', 'project_id', 'mission_duration')
-    def _compute_request_unit_hours(self):
-        missions = self.filtered('project_id')
-        super(HrLeave, self - missions)._compute_request_unit_hours()
-        for leave in missions:
-            leave.request_unit_hours = leave.mission_duration == 'hours'
+    @api.depends('work_entry_type_request_unit', 'project_id', 'mission_duration', 'request_duration')
+    def _compute_request_unit_flags(self):
+        for leave in self:
+            if leave.project_id:
+                leave.request_unit_half = leave.mission_duration == 'half'
+                leave.request_unit_hours = leave.mission_duration == 'hours'
+            else:
+                leave.request_unit_half = leave.request_duration in ('am', 'pm')
+                leave.request_unit_hours = leave.request_duration == 'specific'
 
-    @api.depends('number_of_hours', 'number_of_days', 'leave_type_request_unit', 'project_id',
+    def _inverse_request_unit_flags(self):
+        for leave in self.filtered('project_id'):
+            if leave.request_unit_hours:
+                leave.mission_duration = 'hours'
+            elif leave.request_unit_half:
+                leave.mission_duration = 'half'
+            else:
+                leave.mission_duration = 'day'
+
+    @api.depends('number_of_hours', 'number_of_days', 'work_entry_type_request_unit', 'project_id',
                  'request_date_from')
     def _compute_duration_display(self):
         # Le type « Activité » est en heures : une mission au jour s'affiche tout de même en jours.
@@ -127,10 +144,12 @@ class HrLeave(models.Model):
                 leave.duration_display = "%g %s" % (
                     float_round(leave.number_of_days, precision_digits=2), _("days"))
 
-    def _get_durations(self, check_leave_type=True, resource_calendar=None):
+    def _get_durations(self, check_work_entry_type=True, resource_calendar=None, additional_domain=None):
         # Une demi-journée de mission compte la moitié des heures du jour, quelle que soit la
         # coupure du calendrier entre le matin et l'après-midi.
-        result = super()._get_durations(check_leave_type=check_leave_type, resource_calendar=resource_calendar)
+        result = super()._get_durations(
+            check_work_entry_type=check_work_entry_type, resource_calendar=resource_calendar,
+            additional_domain=additional_domain)
         # Des heures saisies, comptées telles quelles quand la société le demande (heures hors horaire).
         for leave in self.filtered(lambda l: l.project_id and l._mission_counts_all_hours() and l.date_from and l.date_to):
             days, _hours = result[leave.id]
@@ -156,6 +175,13 @@ class HrLeave(models.Model):
         self.ensure_one()
         company = (self.employee_id.company_id or self.company_id).sudo()
         return self.mission_duration == 'hours' and company.mission_hours_outside_schedule
+
+    def _plans_hours_on_the_clock(self, worked_hours):
+        # Odoo 20 compte à la minute, sur l'horloge, des heures demandées un seul jour. Une mission à
+        # l'heure ne compte que les heures de l'horaire de travail, sauf si la société les compte toutes.
+        if self.project_id and self.mission_duration == 'hours' and not self._mission_counts_all_hours():
+            return False
+        return super()._plans_hours_on_the_clock(worked_hours)
 
     def _mission_hours_by_day(self):
         """{date: heures} de la saisie, jour par jour, selon le calendrier du salarié.
@@ -224,9 +250,11 @@ class HrLeave(models.Model):
                 # sudo : la règle de visibilité des tâches cacherait celles de l'employé
                 # à un responsable qui saisit pour lui ; seuls les projets sont gardés.
                 tasks = self.env['project.task'].sudo().search([('user_ids', 'in', user.id)])
-                record.available_project_ids = self._mission_active_company_projects(tasks)
+                # sudo : Odoo 20 vérifie la lecture des projets à l'écriture du champ, un responsable des
+                # congés peut ne pas avoir les droits sur les projets ; seuls leurs identifiants servent.
+                record.sudo().available_project_ids = self._mission_active_company_projects(tasks)
             else:
-                record.available_project_ids = self.env['project.project']
+                record.sudo().available_project_ids = self.env['project.project']
 
     @api.model
     def _mission_projects_for_period(self, employee, date_from, date_to):
@@ -266,10 +294,10 @@ class HrLeave(models.Model):
         if self.project_id not in projects:
             self.project_id = projects[:1]
 
-    @api.depends('project_id', 'holiday_status_id')
+    @api.depends('project_id', 'work_entry_type_id')
     def _compute_entry_type(self):
         for record in self:
-            if record.holiday_status_id and not self._is_activity_leave_type(record.holiday_status_id):
+            if record.work_entry_type_id and not self._is_activity_leave_type(record.work_entry_type_id):
                 record.entry_type = 'leave'
             else:
                 record.entry_type = 'mission'
@@ -278,19 +306,22 @@ class HrLeave(models.Model):
     def _onchange_entry_type(self):
         if self.entry_type == 'leave':
             self.project_id = False
-            if not self.holiday_status_id or self._is_activity_leave_type(self.holiday_status_id):
-                self.holiday_status_id = self.env['hr.leave.type'].search([], limit=1)
+            if not self.work_entry_type_id or self._is_activity_leave_type(self.work_entry_type_id):
+                self.work_entry_type_id = self.env['hr.work.entry.type'].search([], limit=1)
         else:
-            self.holiday_status_id = False
+            # Le type « Activité » (en heures) est celui du formulaire dès la saisie : Odoo 20 fonde les
+            # heures, les dates et la durée du formulaire sur l'unité du type.
+            self.work_entry_type_id = self._get_default_activity_leave_type()
             if not self.project_id:
                 self.project_id = self.available_project_ids[:1]
 
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
-        if 'holiday_status_id' in res:
-            res['holiday_status_id'] = False
-        if 'project_id' in fields_list and not res.get('project_id')                 and not self.env.context.get('default_holiday_status_id'):
+        if 'work_entry_type_id' in res:
+            res['work_entry_type_id'] = False
+        activity_default = 'work_entry_type_id' in fields_list and not self.env.context.get('default_work_entry_type_id')
+        if 'project_id' in fields_list and not res.get('project_id')                 and not self.env.context.get('default_work_entry_type_id'):
             employee = self.env['hr.employee'].browse(res.get('employee_id'))                 or self.env.user.employee_id
             res['project_id'] = self._mission_projects_for_period(
                 employee, res.get('request_date_from'), res.get('request_date_to'))[:1].id or False
@@ -299,10 +330,9 @@ class HrLeave(models.Model):
             # à l'heure seulement.
             hourly = self.env['project.project'].browse(res['project_id']).sudo()._mission_billing_unit_on(
                 fields.Date.to_date(res.get('request_date_from'))) == 'hour'
-            res['mission_duration'] = 'hours' if hourly and res.get('request_unit_hours') else 'day'
-            for name, duration in (('request_unit_hours', 'hours'), ('request_unit_half', 'half')):
-                if name in res:
-                    res[name] = res['mission_duration'] == duration
+            res['mission_duration'] = 'hours' if hourly and res.get('request_duration') == 'specific' else 'day'
+        if activity_default and res.get('project_id'):
+            res['work_entry_type_id'] = self._get_default_activity_leave_type().id
         return res
 
     @api.model
@@ -319,11 +349,14 @@ class HrLeave(models.Model):
         leave_type = self.env.ref('mission_report.hr_leave_type_activite', raise_if_not_found=False)
         if leave_type and not leave_type.requires_allocation:
             return leave_type
-        leave_type = self.env['hr.leave.type'].with_context(active_test=False).search(
+        leave_type = self.env['hr.work.entry.type'].with_context(active_test=False).search(
             [('name', 'in', ACTIVITY_TYPE_NAMES), ('requires_allocation', '=', False)], limit=1)
         if not leave_type:
-            leave_type = self.env['hr.leave.type'].create({
+            leave_type = self.env['hr.work.entry.type'].create({
                 'name': 'Activity',
+                'code': 'MISSION_ACTIVITY',
+                'count_as': 'working_time',
+                'time_off_selectable': False,
                 'requires_allocation': False,
                 'leave_validation_type': 'no_validation',
                 'request_unit': 'hour',
@@ -355,7 +388,7 @@ class HrLeave(models.Model):
         """Une saisie qui commence ou finit sur un jour non travaillé (week-end, jour férié, selon le
         calendrier du salarié) ne l'inclut pas : le début avance au premier jour travaillé, la fin
         recule au dernier. Les jours non travaillés du milieu ne changent pas."""
-        if vals.get('request_unit_hours') or vals.get('mission_duration') == 'hours':
+        if vals.get('request_duration') == 'specific' or vals.get('mission_duration') == 'hours':
             return
         start = fields.Date.to_date(vals.get('request_date_from', start))
         end = fields.Date.to_date(vals.get('request_date_to', end))
@@ -381,10 +414,11 @@ class HrLeave(models.Model):
             if vals.get('employee_id') and vals.get('request_date_from') and vals.get('request_date_to'):
                 self._mission_trim_dates(vals, self.env['hr.employee'].browse(vals['employee_id']))
             if vals.get('project_id'):
-                self._mission_prepare_duration(vals, Project.browse(vals['project_id']))
-            if vals.get('project_id') and not vals.get('holiday_status_id'):
-                vals['holiday_status_id'] = activity_type.id
-            elif 'project_id' not in vals and vals.get('holiday_status_id') and                     not self._is_activity_leave_type(self.env['hr.leave.type'].browse(vals['holiday_status_id'])):
+                self._mission_prepare_duration(
+                    vals, Project.browse(vals['project_id']), self.env['hr.employee'].browse(vals.get('employee_id')))
+            if vals.get('project_id') and not vals.get('work_entry_type_id'):
+                vals['work_entry_type_id'] = activity_type.id
+            elif 'project_id' not in vals and vals.get('work_entry_type_id') and                     not self._is_activity_leave_type(self.env['hr.work.entry.type'].browse(vals['work_entry_type_id'])):
                 # Un congé créé par code (congé groupé, import) : pas de mission par défaut.
                 vals['project_id'] = False
         leaves = super().create(vals_list)
@@ -393,14 +427,19 @@ class HrLeave(models.Model):
         return leaves
 
     @api.model
-    def _mission_prepare_duration(self, vals, project):
+    def _mission_prepare_duration(self, vals, project, employee=None):
         """La durée d'une mission : des heures sur une mission à l'heure seulement, une demi-journée
         aussi sur une mission au jour dont l'affaire les accepte.
 
-        Les cases d'Odoo (request_unit_half/hours) se déduisent de la durée : passées par un
-        créneau du calendrier, elles la donnent quand la durée n'est pas fournie.
+        La durée d'Odoo 20 (request_duration) et les cases request_unit_half / request_unit_hours se
+        déduisent de la durée de la mission : passées par un créneau du calendrier, elles la donnent
+        quand la durée n'est pas fournie.
         """
         hours, half = vals.pop('request_unit_hours', False), vals.pop('request_unit_half', False)
+        duration = vals.pop('request_duration', None)
+        hours, half = hours or duration == 'specific', half or duration in ('am', 'pm')
+        if duration in ('am', 'pm') and not vals.get('request_date_from_period'):
+            vals['request_date_from_period'] = vals['request_date_to_period'] = duration
         if 'mission_half' in vals:
             ticked = vals.pop('mission_half')
             if ticked:
@@ -414,12 +453,35 @@ class HrLeave(models.Model):
                 vals['mission_duration'] = 'day'
         elif 'mission_duration' not in vals and (hours or half):
             vals['mission_duration'] = 'hours' if hours else 'half'
+        # Odoo 20 tient compte des heures données dès que le type est en heures : seules les heures
+        # d'une mission en heures sont gardées ; une demi-journée prend les heures de son moment.
+        final = vals.get('mission_duration', 'day')
+        if final != 'hours':
+            vals.pop('request_hour_from', None)
+            vals.pop('request_hour_to', None)
+            # Odoo 20 : la plage de dates avec heures du formulaire s'inverse en heures, elle ne vaut que pour
+            # des heures saisies.
+            vals.pop('request_date_hour_from', None)
+            vals.pop('request_date_hour_to', None)
+            end = fields.Date.to_date(vals.get('request_date_to')) or day
+            if final == 'half' and employee and day:
+                period = vals.get('request_date_from_period') or 'am'
+                employee = employee.sudo()
+                vals['request_hour_from'] = employee._get_hours_for_date(
+                    day, 'afternoon' if period == 'pm' else 'morning')[0]
+                vals['request_hour_to'] = employee._get_hours_for_date(
+                    end, 'afternoon' if period == 'pm' else 'morning')[1]
+                # Les dates venues du formulaire sont celles d'une journée entière (le type n'est
+                # fixé qu'à la création) : elles se recalculent d'après ces heures.
+                vals.pop('date_from', None)
+                vals.pop('date_to', None)
 
     # Champs qui décident des journées d'une saisie : figés une fois la saisie reprise dans un
     # compte rendu soumis ou validé, ou dans une facture comptabilisée.
     MISSION_LOCK_FIELDS = (
         'request_date_from', 'request_date_to', 'date_from', 'date_to', 'request_hour_from',
-        'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
+        'request_hour_to', 'request_duration', 'request_date_from_period', 'request_date_to_period',
+        'mission_duration',
         'project_id', 'employee_id')
 
     def _mission_invoice_label(self, move):
@@ -475,7 +537,7 @@ class HrLeave(models.Model):
             signature = None
             if leave.state == 'validate' and leave.project_id:
                 signature = (leave.employee_id.id, leave.project_id.id, leave.request_date_from, leave.request_date_to,
-                             leave.mission_duration, leave.request_unit_half, leave.request_unit_hours,
+                             leave.mission_duration, leave.request_duration, leave.request_date_from_period,
                              leave.request_hour_from, leave.request_hour_to)
             drafts = leave._mission_invoices('draft') if signature else self.env['account.move'].sudo()
             result[leave.id] = (signature, drafts, leave.employee_id.name, leave.request_date_from,
@@ -557,7 +619,7 @@ class HrLeave(models.Model):
         self.browse()._mission_flag_drafts(before, {})
         return result
 
-    @api.constrains('date_from', 'date_to', 'employee_id', 'request_unit_hours', 'request_unit_half')
+    @api.constrains('date_from', 'date_to', 'employee_id', 'mission_duration')
     def _check_mission_working_day(self):
         """Odoo accepte une demande sans aucun jour travaillé (un dimanche, un jour férié) : une
         durée de 0 jour. Ici elle est refusée."""
@@ -566,7 +628,7 @@ class HrLeave(models.Model):
                 continue
             if not (leave.request_date_from and leave.request_date_to):
                 continue
-            if leave.request_unit_hours or leave.mission_duration == 'hours':
+            if leave.mission_duration == 'hours':
                 continue  # heures saisies : leur durée n'est connue qu'une fois l'enregistrement fait
             # Les heures travaillées selon le calendrier du salarié, jours fériés exclus : la même
             # base que les comptes rendus (Odoo ne calcule pas de durée pour une saisie neuve).
@@ -582,13 +644,13 @@ class HrLeave(models.Model):
         # (e.g. created before _get_default_activity_leave_type started avoiding
         # writes to existing types) *before* the real write, so Odoo's own
         # validation logic (which runs on every save, not just when
-        # holiday_status_id itself changes) doesn't see the stale value.
-        if 'holiday_status_id' not in vals:
+        # work_entry_type_id itself changes) doesn't see the stale value.
+        if 'work_entry_type_id' not in vals:
             activity_type = self._get_default_activity_leave_type()
             for record in self:
                 project_id = vals.get('project_id', record.project_id.id)
-                if project_id and record.holiday_status_id != activity_type:
-                    super(HrLeave, record).write({'holiday_status_id': activity_type.id})
+                if project_id and record.work_entry_type_id != activity_type:
+                    super(HrLeave, record).write({'work_entry_type_id': activity_type.id})
         internal = self.env.context.get(INTERNAL_KEY) == INTERNAL
         if not internal and any(f in vals for f in self.MISSION_LOCK_FIELDS):
             self.filtered(lambda leave: leave.state not in ('refuse', 'cancel'))._mission_check_unlocked()
@@ -614,14 +676,16 @@ class HrLeave(models.Model):
     @api.onchange('project_id')
     def _onchange_project_id(self):
         if self.project_id:
-            self.holiday_status_id = False
+            self.work_entry_type_id = self._get_default_activity_leave_type()
 
-    @api.onchange('request_unit_half', 'mission_duration', 'request_date_from_period')
+    @api.onchange('mission_duration', 'request_date_from_period')
     def _onchange_mission_half_day_period(self):
         """Mission en demi-journée : un seul moment (matin ou après-midi), le même chaque jour de
         la plage ; la période de la dernière date suit celle de la première."""
-        if self.project_id and self.request_unit_half:
+        if self.project_id and self.mission_duration == 'half':
             self.request_date_to_period = self.request_date_from_period
+            self.request_duration = self.request_date_from_period or 'am'
+            self._set_request_hours(day_period='afternoon' if self.request_date_from_period == 'pm' else 'morning')
 
     @api.onchange('project_id', 'request_date_from')
     def _onchange_mission_duration(self):
@@ -642,16 +706,16 @@ class HrLeave(models.Model):
                 "\"Half days\" box of the order, hours an order billed per hour (\"Billing\" field).",
                 record.project_id.display_name))
 
-    @api.onchange('holiday_status_id')
-    def _onchange_holiday_status_id(self):
-        if self.holiday_status_id and not self._is_activity_leave_type(self.holiday_status_id):
+    @api.onchange('work_entry_type_id')
+    def _onchange_work_entry_type_id(self):
+        if self.work_entry_type_id and not self._is_activity_leave_type(self.work_entry_type_id):
             self.project_id = False
 
-    @api.constrains('project_id', 'holiday_status_id')
+    @api.constrains('project_id', 'work_entry_type_id')
     def _check_mission_or_leave_exclusive(self):
         for record in self:
             is_mission = bool(record.project_id)
-            is_leave = bool(record.holiday_status_id) and not self._is_activity_leave_type(record.holiday_status_id)
+            is_leave = bool(record.work_entry_type_id) and not self._is_activity_leave_type(record.work_entry_type_id)
             if is_mission == is_leave:
                 raise ValidationError(
                     _("An entry must have either a Mission or a Time off, not both nor neither.")
@@ -710,7 +774,7 @@ class HrLeave(models.Model):
     # Posté par _validate_leave_request() à la validation, immédiate pour une
     # mission. En français : "Votre Activité planifié le 2026-09-28 08:00:00 a
     # été accepté" - accord masculin écrit pour un nom de congé, date brute.
-    _ACCEPTED_MESSAGE = 'Your %(leave_type)s planned on %(date)s has been accepted'
+    _ACCEPTED_MESSAGE = 'Your %(work_entry_type)s planned on %(date)s has been accepted'
 
     def _is_accepted_message(self, text):
         # Le gabarit est lu dans le catalogue d'hr_holidays, dans la langue du
@@ -718,11 +782,11 @@ class HrLeave(models.Model):
         template = code_translations.get_python_translations('hr_holidays', self.env.lang or 'en_US').get(
             self._ACCEPTED_MESSAGE, self._ACCEPTED_MESSAGE)
         pattern = ''
-        for index, part in enumerate(re.split(r'%\((leave_type|date)\)s', template)):
+        for index, part in enumerate(re.split(r'%\((work_entry_type|date)\)s', template)):
             if index % 2 == 0:
                 pattern += re.escape(part)
-            elif part == 'leave_type':
-                pattern += re.escape(self.holiday_status_id.display_name or '')
+            elif part == 'work_entry_type':
+                pattern += re.escape(self.work_entry_type_id.display_name or '')
             else:
                 pattern += '.+?'
         return bool(re.fullmatch(pattern, text.strip()))
@@ -821,7 +885,7 @@ class HrLeave(models.Model):
     _RENAMED_FIELDS = (
         # Title of the filter of the entry calendar, which only reads the label of the
         # field: "Time Off Type" of hr_holidays.
-        ('hr.leave', 'holiday_status_id'),
+        ('hr.leave', 'work_entry_type_id'),
     )
     # The names above, in French (the translation files of the module do not reach the records
     # of another module). The other languages read the English name.
@@ -837,7 +901,7 @@ class HrLeave(models.Model):
         'hr_holidays.hr_leave_action_my': "Mes saisies",
         'hr_holidays.hr_leave_action_action_approve_department': "Saisies",
         'hr_holidays.action_hr_holidays_dashboard': "Vue d'ensemble",
-        'hr.leave,holiday_status_id': "Type de saisie",
+        'hr.leave,work_entry_type_id': "Type de saisie",
     }
 
     @api.model
@@ -860,7 +924,8 @@ class HrLeave(models.Model):
             field.update_field_translations(
                 'field_description', {lang: french if lang.startswith('fr') else description for lang in langs})
         # Les libellés de champs sont mis en cache par le registre.
-        self.env.registry.clear_cache()
+        for cache_name in ('default', 'stable'):
+            self.env.transaction.invalidate_ormcache(cache_name)
 
     def action_mission_show_overview(self):
         """Situe la saisie dans la vue d'ensemble : le mois de son début, tout le monde affiché.

@@ -345,7 +345,7 @@ class HrLeave(models.Model):
 
     IGD_DAY_FIELDS = (
         'request_date_from', 'request_date_to', 'date_from', 'date_to', 'request_hour_from',
-        'request_hour_to', 'request_unit_half', 'request_unit_hours', 'mission_duration',
+        'request_hour_to', 'request_duration', 'mission_duration',
         'project_id', 'employee_id', 'state', 'active')
 
     def _igd_months(self):
@@ -489,7 +489,9 @@ class MissionIgdWizard(models.TransientModel):
     def action_generate(self):
         """Crée les IGD du mois choisi pour les salariés choisis et en rend compte."""
         self.ensure_one()
-        employees = self.employee_ids or self.env.user.employee_id
+        # Les salariés choisis, tous : Odoo 20 écarte à la lecture ceux que l'utilisateur ne peut pas lire,
+        # et un étranger ne serait alors plus refusé.
+        employees = self.env['hr.employee'].browse(self.sudo().employee_ids.ids) or self.env.user.employee_id
         refused = employees - self._igd_allowed_employees(employees)
         if refused:
             raise UserError(_(

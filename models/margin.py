@@ -755,9 +755,9 @@ class MissionMargin(models.Model):
         if not partner:
             return
         employee = self.env['hr.employee'].sudo().search([('work_contact_id', '=', partner.id)], limit=1)
-        if employee and employee.contract_wage:
+        if employee and employee.wage:
             self.cost_origin = 'employee'
-            self.gross_salary = employee.contract_wage * 12
+            self.gross_salary = employee.wage * 12
         elif employee:
             return {'warning': {
                 'title': _("Salary missing"),

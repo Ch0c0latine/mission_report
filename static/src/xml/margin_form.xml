@@ -3,8 +3,8 @@
      License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0). -->
 <templates xml:space="preserve">
     <t t-name="mission_report.MarginGapDialog">
-        <Dialog size="'md'" title="title">
-            <p class="fw-bold" t-esc="props.text"/>
+        <Dialog size="'md'" title="this.title">
+            <p class="fw-bold" t-out="this.props.text"/>
             <p class="text-muted mb-0">
                 The order does not change by itself. What do you want to do with this difference?
             </p>

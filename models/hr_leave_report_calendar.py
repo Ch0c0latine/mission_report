@@ -11,12 +11,12 @@ class HrLeaveReportCalendar(models.Model):
     # Le calendrier colore chaque saisie selon son type : le champ doit être lisible par tous
     # ceux qui ouvrent la vue d'ensemble (Odoo le réserve aux officiers congés, d'où une erreur
     # d'accès pour un simple responsable). Le nom du type figure déjà dans le titre de la saisie.
-    holiday_status_id = fields.Many2one(groups='base.group_user')
+    work_entry_type_id = fields.Many2one(groups='base.group_user')
 
     mission_day_start = fields.Float(compute='_compute_mission_day_span')
     mission_day_end = fields.Float(compute='_compute_mission_day_span')
 
-    @api.depends('employee_id', 'start_datetime')
+    @api.depends('employee_id', 'request_date_from')
     def _compute_mission_day_span(self):
         """Début et fin de la journée de travail du salarié, ce jour-là (8 h-17 h à défaut) : le
         calendrier y place les barres d'une demi-journée ou d'heures."""
@@ -24,13 +24,10 @@ class HrLeaveReportCalendar(models.Model):
             start, end = 8.0, 17.0
             employee = row.sudo().employee_id
             calendar = employee.resource_calendar_id
-            if calendar and row.start_datetime:
-                day = fields.Datetime.context_timestamp(row.sudo(), row.start_datetime).weekday()
-                attendances = calendar.attendance_ids.filtered(
-                    lambda a: a.dayofweek == str(day) and not a.display_type)
-                if attendances:
-                    start = min(attendances.mapped('hour_from'))
-                    end = max(attendances.mapped('hour_to'))
+            if calendar and row.request_date_from:
+                # Odoo 20 : un calendrier peut compter des durées (hour_from et hour_to à 0), la méthode de
+                # l'employé donne les bornes du jour dans les deux cas.
+                start, end = employee._get_hours_for_date(row.request_date_from)
             row.mission_day_start, row.mission_day_end = start, end
 
     @api.depends('employee_id.name', 'leave_id')
@@ -42,7 +39,7 @@ class HrLeaveReportCalendar(models.Model):
             leave = entry.sudo().leave_id
             if not leave:
                 continue
-            what = leave.project_id.name if leave.project_id else leave.holiday_status_id.name
+            what = leave.project_id.name if leave.project_id else leave.work_entry_type_id.name
             entry.name = "%s · %s : %s" % (entry.employee_id.name, what or '', leave.duration_display or '')
 
     def action_mission_edit(self, reopened=False):
@@ -76,3 +73,16 @@ class HrLeaveReportCalendar(models.Model):
         if leave.state not in ('refuse', 'cancel'):
             raise UserError(_("Only a refused or cancelled entry can be deleted."))
         leave.unlink()
+
+
+class HrLeaveDisplayNameMixin(models.AbstractModel):
+    _inherit = 'hr.leave.display.name.mixin'
+
+    def _build_leave_display_name(self, tz, leave, employee_name, work_entry_type_display, duration_display):
+        # Odoo 20 titre le calendrier et les saisies d'après le type (« Activité ») : une mission porte
+        # le nom de sa mission, comme le faisait la vue d'ensemble en 19.
+        project = leave.sudo().project_id if 'project_id' in leave._fields else False
+        if project and work_entry_type_display:
+            work_entry_type_display = project.name
+        return super()._build_leave_display_name(
+            tz, leave, employee_name, work_entry_type_display, duration_display)

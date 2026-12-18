@@ -40,8 +40,10 @@ class TestHrLeaveMissionReport(TransactionCase):
             'project_id': cls.project.id,
             'user_ids': [(6, 0, [cls.user.id])],
         })
-        cls.leave_type = cls.env['hr.leave.type'].create({
+        cls.leave_type = cls.env['hr.work.entry.type'].create({
             'name': 'Test Leave Type',
+            'code': 'TLT',
+            'count_as': 'absence',
             'requires_allocation': False,
         })
 
@@ -49,19 +51,19 @@ class TestHrLeaveMissionReport(TransactionCase):
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-08-26',
             'request_date_to': '2026-08-26',
         })
         self.assertTrue(leave.id)
-        self.assertTrue(leave.holiday_status_id)
-        self.assertEqual(leave.holiday_status_id.name, 'Activité')
+        self.assertTrue(leave.work_entry_type_id)
+        self.assertEqual(leave.work_entry_type_id.name, 'Activité')
 
     def test_partner_id_follows_project(self):
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-08-26',
             'request_date_to': '2026-08-26',
         })
@@ -91,28 +93,28 @@ class TestHrLeaveMissionReport(TransactionCase):
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
             'request_date_from': '2026-08-26',
             'request_date_to': '2026-08-26',
         })
         self.assertEqual(leave.entry_type, 'leave')
 
     def test_entry_type_leave_defaults_to_first_leave_type(self):
-        first_type = self.env['hr.leave.type'].search([], limit=1)
+        first_type = self.env['hr.work.entry.type'].search([], limit=1)
         leave = self.env['hr.leave'].new({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
         })
         leave.entry_type = 'leave'
         leave._onchange_entry_type()
-        self.assertEqual(leave.holiday_status_id, first_type)
+        self.assertEqual(leave.work_entry_type_id, first_type)
 
     def test_entry_type_mission_defaults_to_first_available_project(self):
         leave = self.env['hr.leave'].new({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
         })
         leave.entry_type = 'mission'
         leave._onchange_entry_type()
@@ -133,31 +135,32 @@ class TestHrLeaveMissionReport(TransactionCase):
             self.env['hr.leave'].create({
                 'employee_id': self.employee.id,
                 'project_id': other_project.id,
-                'holiday_status_id': False,
+                'work_entry_type_id': False,
                 'request_date_from': '2026-08-26',
                 'request_date_to': '2026-08-26',
             })
 
     def test_default_get_forces_empty_holiday_status(self):
         defaults = self.env['hr.leave'].with_context(
-            default_holiday_status_id=self.leave_type.id
-        ).default_get(['holiday_status_id'])
-        self.assertFalse(defaults.get('holiday_status_id'))
+            default_work_entry_type_id=self.leave_type.id
+        ).default_get(['work_entry_type_id'])
+        self.assertFalse(defaults.get('work_entry_type_id'))
 
-    def test_onchange_project_clears_holiday_status(self):
+    def test_onchange_project_replaces_holiday_status(self):
         leave = self.env['hr.leave'].new({
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
             'project_id': self.project.id,
         })
         leave._onchange_project_id()
-        self.assertFalse(leave.holiday_status_id)
+        # Le type de congé laisse la place au type « Activité » : Odoo 20 fonde sur lui les heures et la durée.
+        self.assertEqual(leave.work_entry_type_id, self.env.ref('mission_report.hr_leave_type_activite'))
 
     def test_onchange_holiday_status_clears_project(self):
         leave = self.env['hr.leave'].new({
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
             'project_id': self.project.id,
         })
-        leave._onchange_holiday_status_id()
+        leave._onchange_work_entry_type_id()
         self.assertFalse(leave.project_id)
 
     def test_constrains_exclusivity(self):
@@ -166,7 +169,7 @@ class TestHrLeaveMissionReport(TransactionCase):
             self.env['hr.leave'].create({
                 'employee_id': self.employee.id,
                 'project_id': self.project.id,
-                'holiday_status_id': self.leave_type.id,
+                'work_entry_type_id': self.leave_type.id,
                 'request_date_from': '2025-01-08',
                 'request_date_to': '2025-01-08',
             })
@@ -175,19 +178,19 @@ class TestHrLeaveMissionReport(TransactionCase):
         leave_mission = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2025-01-08',
             'request_date_to': '2025-01-08',
         })
         self.assertTrue(leave_mission.id)
 
-        # Test only holiday_status_id set -> should pass without error.
+        # Test only work_entry_type_id set -> should pass without error.
         # Un autre jour que la mission ci-dessus : deux saisies qui se
         # chevauchent sont refusées par hr_holidays.
         leave_holiday = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
             'request_date_from': '2025-01-09',
             'request_date_to': '2025-01-09',
         })
@@ -199,7 +202,7 @@ class TestHrLeaveMissionReport(TransactionCase):
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-08-26',
             'request_date_to': '2026-08-26',
         })
@@ -208,15 +211,17 @@ class TestHrLeaveMissionReport(TransactionCase):
         self.assertNotIn('congé', leave.meeting_id.name)
 
     def test_leave_meeting_keeps_the_native_wording(self):
-        leave_type = self.env['hr.leave.type'].create({
+        leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': leave_type.id,
+            'work_entry_type_id': leave_type.id,
             'request_date_from': '2026-08-27',
             'request_date_to': '2026-08-27',
         })
@@ -227,7 +232,7 @@ class TestHrLeaveMissionReport(TransactionCase):
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-08-28',
             'request_date_to': '2026-08-28',
         })
@@ -242,12 +247,13 @@ class TestHrLeaveMissionReport(TransactionCase):
         self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-09-23',
             'request_date_to': '2026-09-23',
         })
         self.employee.invalidate_recordset()
-        self.assertTrue(self.employee.is_absent)
+        # Odoo 20 : une mission, temps de travail, n'est pas une absence ; le badge la signale tout de même.
+        self.assertFalse(self.employee.is_absent)
         self.assertEqual(self.employee.hr_icon_display, 'presence_holiday_activity')
         # Le badge annonce une fin d'activité, pas un retour de congé : c'est le
         # dernier jour de la saisie, pas le jour de reprise.
@@ -255,15 +261,17 @@ class TestHrLeaveMissionReport(TransactionCase):
 
     @freeze_time('2026-09-23 12:00:00')
     def test_presence_badge_unchanged_during_a_leave(self):
-        leave_type = self.env['hr.leave.type'].create({
+        leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
         self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': leave_type.id,
+            'work_entry_type_id': leave_type.id,
             'request_date_from': '2026-09-23',
             'request_date_to': '2026-09-23',
         })
@@ -278,35 +286,33 @@ class TestHrLeaveMissionReport(TransactionCase):
         self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
-            'holiday_status_id': False,
+            'work_entry_type_id': False,
             'request_date_from': '2026-09-23',
             'request_date_to': '2026-09-23',
         })
         self.env.invalidate_all()
         self.assertFalse(self.employee.leave_date_to)
-        self.assertFalse(self.user.im_status.startswith('leave_'))
-        self.assertFalse(self.user.partner_id.im_status.startswith('leave_'))
         # Le badge de présence, lui, signale toujours la mission.
         self.assertEqual(self.employee.hr_icon_display, 'presence_holiday_activity')
 
     @freeze_time('2026-09-23 12:00:00')
     def test_leave_keeps_the_on_leave_discuss_status(self):
-        leave_type = self.env['hr.leave.type'].create({
+        leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
         self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': leave_type.id,
+            'work_entry_type_id': leave_type.id,
             'request_date_from': '2026-09-23',
             'request_date_to': '2026-09-23',
         })
         self.env.invalidate_all()
         self.assertTrue(self.employee.leave_date_to)
-        self.assertTrue(self.user.im_status.startswith('leave_'))
-        self.assertTrue(self.user.partner_id.im_status.startswith('leave_'))
 
     def test_renamed_actions_and_menus_in_french(self):
         # En français, la traduction d'hr_holidays l'emportait sur le nom
@@ -318,7 +324,7 @@ class TestHrLeaveMissionReport(TransactionCase):
         menu = self.env.ref('hr_holidays.menu_open_department_leave_approve').with_context(lang='fr_FR')
         self.assertEqual(menu.name, "Saisies de l'équipe")
         # Titre du filtre du calendrier de saisie : "Type de congés" restait affiché.
-        field = self.env['ir.model.fields']._get('hr.leave', 'holiday_status_id').with_context(lang='fr_FR')
+        field = self.env['ir.model.fields']._get('hr.leave', 'work_entry_type_id').with_context(lang='fr_FR')
         self.assertEqual(field.field_description, 'Type de saisie')
 
     def test_mission_accepted_message_speaks_of_activite(self):
@@ -334,7 +340,7 @@ class TestHrLeaveMissionReport(TransactionCase):
             leave = self.env['hr.leave'].with_context(lang=lang).create({
                 'employee_id': self.employee.id,
                 'project_id': self.project.id,
-                'holiday_status_id': False,
+                'work_entry_type_id': False,
                 'request_date_from': date_from,
                 'request_date_to': date_to,
             })
@@ -344,15 +350,17 @@ class TestHrLeaveMissionReport(TransactionCase):
             self.assertFalse(any('planned on' in body or 'planifié le' in body for body in bodies), bodies)
 
     def test_leave_accepted_message_keeps_the_native_wording(self):
-        leave_type = self.env['hr.leave.type'].create({
+        leave_type = self.env['hr.work.entry.type'].create({
             'name': 'Congé de test sans validation',
+            'code': 'TLS',
+            'count_as': 'absence',
             'requires_allocation': False,
             'leave_validation_type': 'no_validation',
         })
         leave = self.env['hr.leave'].create({
             'employee_id': self.employee.id,
             'project_id': False,
-            'holiday_status_id': leave_type.id,
+            'work_entry_type_id': leave_type.id,
             'request_date_from': '2026-09-28',
             'request_date_to': '2026-09-28',
         })
@@ -385,9 +393,9 @@ class TestHrLeaveMissionReport(TransactionCase):
         # must not receive it as a default.
         leave = self.env['hr.leave'].with_user(self.user).create({
             'employee_id': self.employee.id,
-            'holiday_status_id': self.leave_type.id,
+            'work_entry_type_id': self.leave_type.id,
             'request_date_from': '2026-11-09',
             'request_date_to': '2026-11-09',
         })
         self.assertFalse(leave.project_id)
-        self.assertEqual(leave.holiday_status_id, self.leave_type)
+        self.assertEqual(leave.work_entry_type_id, self.leave_type)

@@ -20,6 +20,8 @@ from babel.numbers import format_decimal
 from odoo import _, api, fields, models
 from odoo.tools.misc import babel_locale_parse, get_lang
 
+from .odoo_compat import binary_bytes
+
 _logger = logging.getLogger(__name__)
 
 #: Jeton remplacé par le mois concerné dans les libellés (le plus long d'abord).
@@ -179,7 +181,7 @@ class AccountMove(models.Model):
                 ('res_model', '=', 'sale.order'), ('res_id', '=', order.id),
                 ('mimetype', '=', 'application/pdf')], order='id desc')
             if uploaded:
-                files += [(a.name, a.raw, 'application/pdf') for a in uploaded]
+                files += [(a.name, binary_bytes(a.raw), 'application/pdf') for a in uploaded]
             else:
                 pdf, _kind = self.env['ir.actions.report'].sudo()._render_qweb_pdf(
                     'sale.action_report_saleorder', res_ids=order.ids)

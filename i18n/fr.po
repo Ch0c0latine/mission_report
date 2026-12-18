@@ -382,7 +382,7 @@ msgstr "Activités et congés saisis par l'employé"
 #. module: mission_report
 #. odoo-python
 #: code:addons/mission_report/models/activity_report_template.py:0
-#: model:hr.leave.type,name:mission_report.hr_leave_type_activite
+#: model:hr.work.entry.type,name:mission_report.hr_leave_type_activite
 #: model:ir.ui.menu,name:mission_report.menu_mission_report_root
 #: model_terms:ir.ui.view,arch_db:mission_report.res_config_settings_view_form_mission_report
 msgid "Activity"

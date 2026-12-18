@@ -177,43 +177,34 @@ class TestRevueCorrections(TransactionCase):
     # ------------------------------------------------------------------
 
     def test_timezone_chain(self):
-        company_calendar = _Stub(tz='Asia/Tokyo')
-        company = _Stub(resource_calendar_id=company_calendar)
-        employee_calendar = _Stub(tz='Pacific/Auckland')
-        # Calendrier de l'employé d'abord, même si l'employé a un autre fuseau.
-        employee = _Stub(resource_calendar_id=employee_calendar, tz='America/New_York')
-        self.assertEqual(mission_timezone(company, employee).zone, 'Pacific/Auckland')
-        # Sans calendrier propre : celui de la société.
-        employee = _Stub(resource_calendar_id=False, tz='America/New_York')
-        self.assertEqual(mission_timezone(company, employee).zone, 'Asia/Tokyo')
-        # Un calendrier sans fuseau : le fuseau de l'employé.
-        employee = _Stub(resource_calendar_id=_Stub(tz=False), tz='America/New_York')
+        company = _Stub(tz='Asia/Tokyo')
+        # Le fuseau de l'employé d'abord, même si la société en a un autre.
+        employee = _Stub(tz='America/New_York')
         self.assertEqual(mission_timezone(company, employee).zone, 'America/New_York')
-        # Sans salarié, le calendrier de la société.
+        # Un employé sans fuseau : celui de la société.
+        self.assertEqual(mission_timezone(company, _Stub(tz=False)).zone, 'Asia/Tokyo')
+        # Sans salarié, le fuseau de la société.
         self.assertEqual(mission_timezone(company).zone, 'Asia/Tokyo')
         # Rien du tout : UTC.
-        self.assertEqual(mission_timezone(_Stub(resource_calendar_id=False)).zone, 'UTC')
-        self.assertEqual(mission_timezone(_Stub(resource_calendar_id=False),
-                                          _Stub(resource_calendar_id=False, tz=False)).zone, 'UTC')
+        self.assertEqual(mission_timezone(_Stub(tz=False)).zone, 'UTC')
+        self.assertEqual(mission_timezone(_Stub(tz=False), _Stub(tz=False)).zone, 'UTC')
 
-    def test_public_holidays_are_read_in_the_calendar_timezone(self):
-        calendar = self.env['resource.calendar'].create({'name': 'Revue Auckland', 'tz': 'Pacific/Auckland'})
+    def test_public_holidays_are_read_in_the_employee_timezone(self):
         employee = self.env['hr.employee'].create({
-            'name': 'Auckland Employee', 'company_id': self.company.id,
-            'resource_calendar_id': calendar.id})
+            'name': 'Auckland Employee', 'company_id': self.company.id, 'tz': 'Pacific/Auckland'})
         self.assertEqual(mission_timezone(self.company, employee).zone, 'Pacific/Auckland')
         # 14 juillet à Auckland (UTC+12 en hiver) : du 13 à 12 h au 14 à 11 h 59 UTC.
         self.env['resource.calendar.leaves'].create({
             'name': 'Bastille Day', 'company_id': self.company.id, 'calendar_id': False,
             'date_from': datetime(YEAR, 7, 13, 12, 0, 0), 'date_to': datetime(YEAR, 7, 14, 11, 59, 59),
-            'time_type': 'leave'})
+            'count_as': 'absence'})
         holidays = self.env['mission.activity.report']._get_public_holidays(
             employee.sudo(), date(YEAR, 7, 1), date(YEAR, 7, 31))
         self.assertEqual(list(holidays), [date(YEAR, 7, 14)],
                          "lu dans le fuseau de New York, le 13 juillet serait aussi férié")
 
-    def test_holiday_wizard_uses_the_company_calendar_timezone(self):
-        self.company.resource_calendar_id.tz = 'Pacific/Auckland'
+    def test_holiday_wizard_uses_the_company_timezone(self):
+        self.company.tz = 'Pacific/Auckland'
         self.env.user.tz = 'America/New_York'
         created = self.env['mission.public.holiday.wizard'].create({
             'year': YEAR + 2, 'company_id': self.company.id})._generate()

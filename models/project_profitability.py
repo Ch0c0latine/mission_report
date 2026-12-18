@@ -69,7 +69,12 @@ class ProjectProject(models.Model):
         }
 
     def _get_profitability_items(self, with_action=True):
-        data = super()._get_profitability_items(with_action)
+        # Odoo 20 no longer has the profitability panel of the project: without its hook there is
+        # nothing to add the costs to.
+        parent = getattr(super(), '_get_profitability_items', None)
+        if parent is None:
+            return {}
+        data = parent(with_action)
         if not self._mission_show_costs():
             return data
         sequences = self._get_profitability_sequence_per_invoice_type()
@@ -107,7 +112,7 @@ class ProjectProject(models.Model):
             if not lines:
                 continue
             employee = report.employee_id.sudo()
-            wage = employee.contract_wage
+            wage = employee.wage
             if not wage:
                 continue
             days = data.get('days', [])

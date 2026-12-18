@@ -30,8 +30,8 @@ def work_intervals(env, employee, start, end, leaves=False, calendar=None, tz=No
     resource = employee.resource_id
     # Hors absences des ressources rattachées à une saisie : les congés sont repris plus bas.
     work = calendar._work_intervals_batch(
-        start_dt, end_dt, resources=resource, tz=tz,
-        domain=[('time_type', '=', 'leave'), ('holiday_id', '=', False)])[resource.id]
+        start_dt, end_dt, resources_per_tz={tz: resource},
+        domain=[('count_as', '=', 'absence'), ('holiday_id', '=', False)])[resource.id]
     if not leaves:
         return work, tz
     found = env['hr.leave'].sudo().search([

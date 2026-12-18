@@ -509,7 +509,7 @@ class TestMargin(TransactionCase):
             'name': "Salarié du contrat",
             'work_contact_id': self.env['res.partner'].create({'name': "Salarié du contrat"}).id})
         employee.sudo().write({'wage': 3500.0})
-        if not employee.sudo().contract_wage:
+        if not employee.sudo().wage:
             self.skipTest("no wage on the contract in this version")
         with Form(self.env['mission.margin']) as form:
             form.consultant_id = employee.work_contact_id

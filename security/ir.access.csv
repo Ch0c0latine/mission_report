@@ -1,0 +1,45 @@
+id,name,model_id,group_id/id,operation,domain
+access_hr_leave_user_mission_report,hr.leave.user.mission_report,hr.leave,base.group_user,r,"[('employee_id.user_id', '=', user.id)]"
+access_hr_leave_user_edit_mission_report,hr.leave.user.edit.mission_report,hr.leave,base.group_user,cu,"['|', '&', ('employee_id.user_id', '=', user.id), ('state', 'not in', ['validate', 'validate1']), '&', ('validation_type', 'in', ['manager', 'both', 'no_validation']), ('employee_id.leave_manager_id', '=', user.id)]"
+access_hr_leave_manager_mission_report,hr.leave.manager.mission_report,hr.leave,hr_holidays.group_hr_holidays_user,crud,
+access_mission_activity_report_user,mission.activity.report.user,mission.activity.report,base.group_user,crud,"['|', '|', ('employee_id.user_id', '=', user.id), ('employee_id.leave_manager_id', '=', user.id), ('employee_id.parent_id.user_id', '=', user.id)]"
+access_mission_activity_report_template_user,mission.activity.report.template.user,mission.activity.report.template,base.group_user,r,
+access_mission_activity_report_template_manager,mission.activity.report.template.manager,mission.activity.report.template,hr_holidays.group_hr_holidays_manager,crud,
+access_mission_activity_report_template_cell_user,mission.activity.report.template.cell.user,mission.activity.report.template.cell,base.group_user,r,
+access_mission_activity_report_template_cell_manager,mission.activity.report.template.cell.manager,mission.activity.report.template.cell,hr_holidays.group_hr_holidays_manager,crud,
+access_mission_activity_report_export_user,mission.activity.report.export.user,mission.activity.report.export,base.group_user,crud,
+access_mission_public_holiday_wizard_manager,mission.public.holiday.wizard.manager,mission.public.holiday.wizard,hr_holidays.group_hr_holidays_manager,crud,
+access_mission_igd_wizard,mission.igd.wizard,mission.igd.wizard,base.group_user,crud,
+access_mission_volet_wizard,mission.volet.wizard,mission.volet.wizard,sales_team.group_sale_salesman,crud,
+access_mission_igd_adjustment_user,mission.igd.adjustment.user,mission.igd.adjustment,base.group_user,r,
+access_mission_igd_adjustment_admin,mission.igd.adjustment.admin,mission.igd.adjustment,base.group_system,crud,
+access_mission_igd_position_admin,mission.igd.position.admin,mission.igd.position,base.group_system,r,
+access_mission_activity_report_note_user,mission.activity.report.note.user,mission.activity.report.note,base.group_user,crud,
+access_mission_margin_sales,mission.margin.sales,mission.margin,sales_team.group_sale_salesman,cru,"[('create_uid', '=', user.id)]"
+access_mission_margin_project,mission.margin.project,mission.margin,project.group_project_manager,crud,
+access_mission_margin_hr,mission.margin.hr,mission.margin,hr.group_hr_manager,crud,
+access_mission_margin_salesmanager,mission.margin.salesmanager,mission.margin,sales_team.group_sale_manager,crud,
+access_mission_margin_month_sales,mission.margin.month.sales,mission.margin.month,sales_team.group_sale_salesman,cru,"[('margin_id.create_uid', '=', user.id)]"
+access_mission_margin_month_project,mission.margin.month.project,mission.margin.month,project.group_project_manager,crud,
+access_mission_margin_month_hr,mission.margin.month.hr,mission.margin.month,hr.group_hr_manager,crud,
+access_mission_margin_month_salesmanager,mission.margin.month.salesmanager,mission.margin.month,sales_team.group_sale_manager,crud,
+access_mission_igd_rate_user,mission.igd.rate.user,mission.igd.rate,base.group_user,r,
+access_mission_igd_rate_hr,mission.igd.rate.hr,mission.igd.rate,hr.group_hr_manager,crud,
+access_mission_igd_rate_project,mission.igd.rate.project,mission.igd.rate,project.group_project_manager,crud,
+access_mission_igd_rate_salesmanager,mission.igd.rate.salesmanager,mission.igd.rate,sales_team.group_sale_manager,crud,
+access_mission_igd_rate_system,mission.igd.rate.system,mission.igd.rate,base.group_system,crud,
+access_mission_margin_igd_sales,mission.margin.igd.sales,mission.margin.igd,sales_team.group_sale_salesman,crud,"[('margin_id.create_uid', '=', user.id)]"
+access_mission_margin_igd_project,mission.margin.igd.project,mission.margin.igd,project.group_project_manager,crud,
+access_mission_margin_igd_hr,mission.margin.igd.hr,mission.margin.igd,hr.group_hr_manager,crud,
+access_mission_margin_igd_salesmanager,mission.margin.igd.salesmanager,mission.margin.igd,sales_team.group_sale_manager,crud,
+access_mission_commission_rule_sales,mission.commission.rule.sales,mission.commission.rule,sales_team.group_sale_salesman,r,"[] if user.mission_is_partner else [('partners_only', '=', False)]"
+access_mission_commission_rule_project,mission.commission.rule.project,mission.commission.rule,project.group_project_manager,crud,
+access_mission_commission_rule_hr,mission.commission.rule.hr,mission.commission.rule,hr.group_hr_manager,crud,
+access_mission_commission_rule_salesmanager,mission.commission.rule.salesmanager,mission.commission.rule,sales_team.group_sale_manager,crud,"[] if user.mission_is_partner else [('partners_only', '=', False)]"
+access_mission_commission_rule_system,mission.commission.rule.system,mission.commission.rule,base.group_system,crud,
+access_mission_margin_condition_wizard_sales,mission.margin.condition.wizard.sales,mission.margin.condition.wizard,sales_team.group_sale_salesman,crud,
+access_mission_margin_condition_wizard_project,mission.margin.condition.wizard.project,mission.margin.condition.wizard,project.group_project_manager,crud,
+access_mission_margin_condition_wizard_hr,mission.margin.condition.wizard.hr,mission.margin.condition.wizard,hr.group_hr_manager,crud,
+access_mission_margin_condition_wizard_salesmanager,mission.margin.condition.wizard.salesmanager,mission.margin.condition.wizard,sales_team.group_sale_manager,crud,
+access_mission_activity_report_officer,Activity reports: all,mission.activity.report,hr_holidays.group_hr_holidays_user,crud,
+access_mission_activity_report_company,Activity reports: allowed companies,mission.activity.report,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"

@@ -61,19 +61,16 @@ class TestCasLimites(TestSaleDelivery):
         self.assertEqual(self.line.qty_delivered, 2.0, "the two days of mission B, not the nine of A")
 
     def test_la_rentabilite_compte_les_salaires_des_journees_validees(self):
-        """Le panneau de rentabilité du projet porte le coût des journées : salaire × coefficient ÷ jours ouvrés."""
+        """Le coût des journées : salaire × coefficient ÷ jours ouvrés (Odoo 20 n'a plus le panneau de rentabilité
+        du projet : la méthode qui calcule les sections est testée seule)."""
         self.employee.version_id.wage = 3800.0
         self.company.mission_cost_coefficient = 1.0
         self._validate(self.report)
         project = self.project_a
-        data = project._get_profitability_items(with_action=False)
-        costs = {item['id']: item for item in data['costs']['data']}
         # May 2031 holds 19 working days: 200 a day, nine days validated on the mission.
-        self.assertAlmostEqual(costs['mission_salaries']['billed'], -1800.0, places=2)
+        self.assertAlmostEqual(project._mission_cost_sections()['mission_salaries'][0], 1800.0, places=2)
         self.company.mission_cost_coefficient = 1.5
-        costs = {item['id']: item for item in project._get_profitability_items(with_action=False)['costs']['data']}
-        self.assertAlmostEqual(costs['mission_salaries']['billed'], -2700.0, places=2)
-        self.assertLessEqual(data['costs']['total']['billed'], -1800.0)
+        self.assertAlmostEqual(project._mission_cost_sections()['mission_salaries'][0], 2700.0, places=2)
 
     def test_les_salaires_ne_sont_montres_qu_aux_responsables(self):
         self.employee.version_id.wage = 3800.0

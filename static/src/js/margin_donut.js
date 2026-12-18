@@ -4,7 +4,7 @@
  *
  * Dessiné en SVG, sans bibliothèque : chaque part est un arc du cercle.
  */
-import { Component } from "@odoo/owl";
+import { Component, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
@@ -22,7 +22,7 @@ const COLORS = {
 
 export class MarginDonutField extends Component {
     static template = "mission_report.MarginDonutField";
-    static props = { ...standardFieldProps };
+    props = useProps({ ...standardFieldProps });
 
     get data() {
         return this.props.record.data[this.props.name] || { segments: [], total: 0, deficit: 0 };

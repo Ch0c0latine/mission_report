@@ -11,13 +11,13 @@
                 <field name="employee_id"/>
                 <field name="project_id" string="Mission"/>
                 <field name="partner_id" string="Client"/>
-                <field name="holiday_status_id" string="Time off"/>
+                <field name="work_entry_type_id" string="Time off"/>
                 <separator/>
                 <filter name="filter_missions" string="Missions only" domain="[('project_id', '!=', False)]"/>
                 <filter name="filter_leaves" string="Time off only" domain="[('project_id', '=', False)]"/>
                 <group>
                     <filter name="groupby_employee" string="Employee" context="{'group_by': 'employee_id'}"/>
-                    <filter name="groupby_holiday_status" string="Time off" context="{'group_by': 'holiday_status_id'}"/>
+                    <filter name="groupby_holiday_status" string="Time off" context="{'group_by': 'work_entry_type_id'}"/>
                     <filter name="groupby_project" string="Mission" context="{'group_by': 'project_id'}"/>
                     <filter name="groupby_partner" string="Client" context="{'group_by': 'partner_id'}"/>
                 </group>
