@@ -99,8 +99,7 @@ class TestHrLeaveMissionReport(TransactionCase):
         })
         self.assertEqual(leave.entry_type, 'leave')
 
-    def test_entry_type_leave_defaults_to_first_leave_type(self):
-        first_type = self.env['hr.work.entry.type'].search([], limit=1)
+    def test_entry_type_leave_chooses_no_type_without_days_left(self):
         leave = self.env['hr.leave'].new({
             'employee_id': self.employee.id,
             'project_id': self.project.id,
@@ -108,7 +107,7 @@ class TestHrLeaveMissionReport(TransactionCase):
         })
         leave.entry_type = 'leave'
         leave._onchange_entry_type()
-        self.assertEqual(leave.work_entry_type_id, first_type)
+        self.assertFalse(leave.work_entry_type_id)
 
     def test_entry_type_mission_defaults_to_first_available_project(self):
         leave = self.env['hr.leave'].new({

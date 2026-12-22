@@ -36,7 +36,16 @@ patch(TimeOffDialogFormController.prototype, {
         return super.canRefuse && !this.isMissionEdit;
     },
 
+    // An approved mission entry that no report nor invoice holds (mission_editable, server side).
+    get isFreeMission() {
+        const record = this.record;
+        return !record.isNew && Boolean(record.data.mission_editable) && record.data.state !== "confirm";
+    },
+
     get canSave() {
+        if (this.isFreeMission) {
+            return this.hasNoWarning;
+        }
         if (!this.isMissionEdit) {
             return super.canSave;
         }
@@ -50,7 +59,14 @@ patch(TimeOffDialogFormController.prototype, {
         );
     },
 
+    get canCancel() {
+        return super.canCancel && !this.record.data.mission_editable;
+    },
+
     get canDelete() {
+        if (!this.record.isNew && this.record.data.mission_editable) {
+            return true;
+        }
         if (!this.isMissionEdit) {
             return super.canDelete;
         }
@@ -60,10 +76,15 @@ patch(TimeOffDialogFormController.prototype, {
     // Odoo 20 ferme la fenêtre en même temps qu'il demande la suppression : ici, la confirmation
     // s'ouvre par-dessus la fenêtre, qui se ferme une fois la saisie supprimée.
     deleteRecord() {
-        if (!this.isMissionEdit) {
-            return super.deleteRecord(...arguments);
+        if (this.isMissionEdit) {
+            return this.props.onRecordDeleted(this.record);
         }
-        this.props.onRecordDeleted(this.record);
+        if (this.record.data.mission_editable) {
+            // Deleted, not cancelled, although approved.
+            this.props.onRecordDeleted({ resId: this.record.resId, data: { can_cancel: false } });
+            return this.props.onCancelLeave?.();
+        }
+        return super.deleteRecord(...arguments);
     },
 
     // Ici « Annuler la saisie » n'est que l'assistant d'annulation ; la suppression, elle,

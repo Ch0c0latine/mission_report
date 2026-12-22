@@ -78,13 +78,14 @@
         <field name="arch" type="xml">
             <!-- Modifier (fiche complète) ; supprimer, seulement une saisie refusée ou annulée. -->
             <xpath expr="//footer" position="inside">
+                <field name="mission_editable" invisible="1"/>
                 <button name="action_mission_edit" string="Edit" type="object" close="1"
-                        invisible="state != 'confirm'"/>
+                        invisible="state != 'confirm' and not mission_editable"/>
                 <button name="action_mission_reopen" string="Reopen to edit" type="object" close="1"
-                        invisible="state not in ('validate1', 'validate')"
+                        invisible="state not in ('validate1', 'validate') or mission_editable"
                         confirm="This entry is approved. To change it, it goes back to waiting for approval; once changed, you can approve it again. Continue?"/>
                 <button name="action_mission_delete" string="Delete" type="object" close="1"
-                        class="btn-danger ms-auto" invisible="state not in ('refuse', 'cancel')"
+                        class="btn-danger ms-auto" invisible="state not in ('refuse', 'cancel') and not mission_editable"
                         confirm="Delete this entry permanently?"/>
             </xpath>
         </field>
