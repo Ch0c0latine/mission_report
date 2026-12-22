@@ -16,8 +16,10 @@ jours).
 import logging
 from collections import defaultdict
 
-from odoo import api, fields, models
-from odoo.tools import float_compare
+from markupsafe import Markup, escape
+
+from odoo import _, api, fields, models
+from odoo.tools import float_compare, format_date, html2plaintext
 
 _logger = logging.getLogger(__name__)
 
@@ -36,6 +38,44 @@ class MissionActivityReport(models.Model):
         result = super().action_reset_to_draft()
         self._sale_sync_delivered(project_ids)
         return result
+
+    @api.model
+    def _sale_flag_orders(self, problems):
+        """A note on the order saying what of the validated days did not reach its lines as expected.
+
+        The nightly synchronisation meets the same facts again: a note already there is not repeated.
+        """
+        grouped = defaultdict(set)
+        for kind, project_id, day, target in problems:
+            grouped[(kind, project_id, target)].add(day)
+        Order = self.env['sale.order'].sudo()
+        for (kind, project_id, target), found in grouped.items():
+            mission = self.env['project.project'].sudo().browse(project_id).display_name
+            dates = sorted(day for day in found if day)
+            period = {'count': len(dates), 'first': dates and format_date(self.env, dates[0]),
+                      'last': dates and format_date(self.env, dates[-1])}
+            if kind == 'refused':
+                line = self.env['sale.order.line'].sudo().browse(target[0])
+                order = line.order_id
+                text = _("%(mission)s: the delivered quantity of the line \"%(line)s\" could not be written: "
+                         "%(error)s", mission=mission, line=line.display_name, error=target[1])
+            else:
+                order = Order.browse(target)
+                if kind == 'unit_day':
+                    text = _("%(mission)s: %(count)s day(s) not delivered, from %(first)s to %(last)s: they are "
+                             "counted in days while this order is billed per hour.", mission=mission, **period)
+                elif kind == 'unit_hour':
+                    text = _("%(mission)s: hours of %(count)s day(s) not delivered, from %(first)s to %(last)s: "
+                             "they are counted in hours while this order is billed per day.", mission=mission,
+                             **period)
+                else:
+                    text = _("%(mission)s: %(count)s day(s), from %(first)s to %(last)s, outside the period of "
+                             "the order or of its lines, counted on the nearest one: check the delivered "
+                             "quantities.", mission=mission, **period)
+            plain = " ".join(text.split())
+            if any(plain in " ".join(html2plaintext(message.body or '').split()) for message in order.message_ids):
+                continue
+            order.message_post(body=escape(text), message_type='comment', subtype_xmlid='mail.mt_note')
 
     def _sale_project_ids(self):
         """Missions that appear in the figures of these reports."""
@@ -99,6 +139,51 @@ class MissionActivityReport(models.Model):
             and not another_mission(l))
 
     @api.model
+    def _sale_line_shares(self, project, days, lines, problems=None):
+        """{order line: quantity} that the days ``[(date, value, unit)]`` of a mission give to its ``lines``.
+
+        ``problems`` collects (kind, project id, date, target) for the days that are not delivered
+        (unit of the report different from that of the order) or counted outside their period.
+        """
+        # Jours par groupe de lignes qui se les partagent.
+        totals = defaultdict(float)
+        for day, value, unit in days:
+            order = project._mission_order_on(day)
+            order_lines = lines.filtered(lambda l: l.order_id == order)
+            if unit != (order.mission_billing_unit or 'day'):
+                if order_lines and problems is not None:
+                    problems.append(('unit_%s' % unit, project.id, day, order.id))
+                continue
+            if order_lines and problems is not None:
+                dated = order_lines.filtered(lambda l: l.mission_period_start and l.mission_period_end)
+                if not order._mission_covers(day) or (dated and not any(
+                        l.mission_period_start <= day <= l.mission_period_end for l in dated)):
+                    problems.append(('outside', project.id, day, order.id))
+            # Une demi-journée au tarif propre : une unité de l'article « demi-journée » de
+            # l'affaire, à la place de la demie de la prestation qu'il remplace (celle choisie
+            # sur l'article, à défaut la première prestation de l'affaire).
+            half_lines = order_lines.filtered(lambda l: l.product_id.mission_half_day)
+            order_lines -= half_lines
+            replaced = self.env['product.product']
+            if half_lines and unit == 'day' and not float_compare(value, 0.5, precision_digits=2):
+                chosen = half_lines.product_id.product_tmpl_id.mission_half_day_of_id
+                target = order_lines.filtered(lambda l: l.product_id.product_tmpl_id in chosen)
+                target = target or order_lines
+                replaced = target.sorted(lambda l: (l.sequence, l.id))[:1].product_id
+                totals[half_lines._mission_lines_on(day)] += 1.0
+            # Chaque prestation (produit) prend tous les jours : « Assistance » et « Frais par
+            # jour travaillé » en reçoivent chacune autant. Seules les lignes d'un même produit
+            # (les lignes mensuelles d'un volet, par exemple) se les partagent.
+            for product in order_lines.product_id - replaced:
+                product_lines = order_lines.filtered(lambda l: l.product_id == product)
+                totals[product_lines._mission_lines_on(day)] += value
+        delivered = defaultdict(float)
+        for group, total in totals.items():
+            for line, share in group._mission_prorata(total):
+                delivered[line] += share
+        return delivered
+
+    @api.model
     def _sale_sync_delivered(self, project_ids=None, days=None):
         """Set the delivered days of the missions' order lines.
 
@@ -110,48 +195,96 @@ class MissionActivityReport(models.Model):
         fee, say) takes every day.
 
         Une affaire à l'heure ne prend que les heures, une affaire au jour que les jours.
+
+        What did not reach the lines as expected is noted on the order (see _sale_flag_orders), and
+        the draft invoices of a line whose delivered quantity changes get a note.
         """
         if days is None:
             days = self._sale_validated_days()
         ids = set(project_ids) if project_ids is not None else set(days)
+        problems = []
+        changed = {}
         for project in self.env['project.project'].sudo().browse(sorted(ids)).exists():
             lines = self._sale_lines_of(project)
-            # Jours par groupe de lignes qui se les partagent.
-            totals = defaultdict(float)
-            for day, value, unit in days.get(project.id, []):
-                order = project._mission_order_on(day)
-                if unit != (order.mission_billing_unit or 'day'):
-                    continue
-                order_lines = lines.filtered(lambda l: l.order_id == order)
-                # Une demi-journée au tarif propre : une unité de l'article « demi-journée » de
-                # l'affaire, à la place de la demie de sa première prestation.
-                half_lines = order_lines.filtered(lambda l: l.product_id.mission_half_day)
-                order_lines -= half_lines
-                replaced = self.env['product.product']
-                if half_lines and unit == 'day' and not float_compare(value, 0.5, precision_digits=2):
-                    replaced = order_lines.sorted(lambda l: (l.sequence, l.id))[:1].product_id
-                    totals[half_lines._mission_lines_on(day)] += 1.0
-                # Chaque prestation (produit) prend tous les jours : « Assistance » et « Frais par
-                # jour travaillé » en reçoivent chacune autant. Seules les lignes d'un même produit
-                # (les lignes mensuelles d'un volet, par exemple) se les partagent.
-                for product in order_lines.product_id - replaced:
-                    product_lines = order_lines.filtered(lambda l: l.product_id == product)
-                    totals[product_lines._mission_lines_on(day)] += value
-            delivered = defaultdict(float)
-            for group, total in totals.items():
-                for line, share in group._mission_prorata(total):
-                    delivered[line] += share
+            delivered = self._sale_line_shares(project, days.get(project.id, []), lines, problems)
             for line in lines:
                 share = delivered[line]
                 if line.mission_qty_manual:
                     continue  # corrected by hand: a day offered, a flat fee
                 if float_compare(line.qty_delivered, share, precision_digits=2):
+                    old = line.qty_delivered
                     try:
                         with self.env.cr.savepoint():
                             line.with_context(mission_sync_delivered=True).write({'qty_delivered': share})
-                    except Exception:  # noqa: BLE001 - never block a validation
+                    except Exception as error:  # noqa: BLE001 - never block a validation
                         _logger.warning("Could not set the delivered days of %s", line.display_name,
                                         exc_info=True)
+                        problems.append(('refused', project.id, None, (line.id, str(error))))
+                        continue
+                    if line.product_id.invoice_policy == 'delivery':
+                        drafts = line.invoice_lines.move_id.filtered(
+                            lambda m: m.state == 'draft' and m.move_type == 'out_invoice')
+                        for move in drafts:
+                            changed.setdefault(move, []).append((line, old, share))
+        self._sale_flag_drafts(changed)
+        self._sale_flag_orders(problems)
+
+    @api.model
+    def _sale_flag_drafts(self, changed):
+        """A note on each draft invoice made before the validated days of its lines changed."""
+        for move, entries in changed.items():
+            texts = [_("The validated days of the mission changed after this draft was created: check its "
+                       "quantities.")]
+            texts += [_("%(line)s: delivered %(old)s, now %(new)s", line=line.display_name,
+                        old=move._mission_format_days(old), new=move._mission_format_days(new))
+                      for line, old, new in entries]
+            move.sudo().message_post(
+                body=Markup('<br/>').join(texts), message_type='comment', subtype_xmlid='mail.mt_note')
+
+    @api.model
+    def _sale_flag_other_months(self, moves):
+        """A note on each new draft invoice whose days lines hold more than the days of its month.
+
+        The delivered quantity is the total of all the validated reports: a report of an earlier
+        month validated late goes into the next invoice, labelled with the month of that invoice.
+        """
+        days = None
+        for move in moves.filtered(lambda m: m.move_type == 'out_invoice' and m.mission_month):
+            texts = []
+            for invoice_line in move.invoice_line_ids:
+                line = invoice_line.sale_line_ids[:1].sudo()
+                if not line or not line.mission_day_line or line.mission_qty_manual \
+                        or line.product_id.invoice_policy != 'delivery':
+                    continue
+                if days is None:
+                    days = self._sale_validated_days()
+                months = defaultdict(float)
+                projects = line.order_id._mission_projects() | self.env['project.project'].sudo().search(
+                    [('sale_line_id', 'in', line.order_id.order_line.ids)])
+                for project in projects:
+                    lines = self._sale_lines_of(project)
+                    by_month = defaultdict(list)
+                    for day, value, unit in days.get(project.id, []):
+                        by_month[day.replace(day=1)].append((day, value, unit))
+                    for month, entries in by_month.items():
+                        share = self._sale_line_shares(project, entries, lines).get(line, 0.0)
+                        if share:
+                            months[month] += share
+                in_month = months.get(move.mission_month, 0.0)
+                if not months or float_compare(invoice_line.quantity, in_month, precision_digits=2) <= 0:
+                    continue
+                detail = ", ".join("%s: %s" % (format_date(self.env, month, date_format='MMMM y'),
+                                               move._mission_format_days(months[month]))
+                                   for month in sorted(months))
+                texts.append(_(
+                    "%(line)s: %(quantity)s invoiced, of which %(in_month)s validated in %(month)s. The rest "
+                    "comes from other months: check the activity reports. Validated days by month: %(detail)s.",
+                    line=line.display_name, quantity=move._mission_format_days(invoice_line.quantity),
+                    in_month=move._mission_format_days(in_month),
+                    month=format_date(self.env, move.mission_month, date_format='MMMM y'), detail=detail))
+            if texts:
+                move.sudo().message_post(
+                    body=Markup('<br/>').join(texts), message_type='comment', subtype_xmlid='mail.mt_note')
 
     @api.model
     def _cron_sale_sync_delivered(self):
@@ -173,3 +306,8 @@ class SaleOrder(models.Model):
             if project_ids:
                 Report._sale_sync_delivered(project_ids, days)
         return result
+
+    def _create_invoices(self, *args, **kwargs):
+        moves = super()._create_invoices(*args, **kwargs)
+        self.env['mission.activity.report']._sale_flag_other_months(moves.sudo())
+        return moves
