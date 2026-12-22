@@ -1,5 +1,10 @@
 # Changelog
 
+## 19.0.2.40.1 - 2026-12-22
+
+- "New phase" window: the months of the estimate are named in the language of the user (they were always in
+  French). Display only: days, amounts and the order created are unchanged; no migration.
+
 ## 19.0.2.40.0 - 2026-12-22
 
 Ergonomics:
