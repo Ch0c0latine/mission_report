@@ -5489,12 +5489,6 @@ msgid "Billed by the hour, apart"
 msgstr "Facturée à l'heure, à part"
 
 #. module: mission_report
-#: model:ir.model.fields,help:mission_report.field_product_product__mission_hourly
-#: model:ir.model.fields,help:mission_report.field_product_template__mission_hourly
-msgid "Service billed in hours on a mission order billed per day: the days and half days of the reports never go to its line. Its delivered quantity (the hours of remote assistance, for instance) is entered by hand on the line. It shows in hours (\"1 h\") on the quote."
-msgstr "Prestation facturée en heures sur une affaire au jour : les journées et demi-journées des comptes rendus n'y vont jamais. Sa quantité livrée (les heures d'assistance à distance, par exemple) se saisit à la main sur la ligne. Elle s'affiche en heures (« 1 h ») au devis."
-
-#. module: mission_report
 #. odoo-python
 #: code:addons/mission_report/models/volet.py:0
 msgid ""
@@ -5560,3 +5554,93 @@ msgstr "Vue d'ensemble"
 #: model:ir.ui.menu,name:hr_holidays.menu_hr_holidays_report
 msgid "Analysis"
 msgstr "Analyse"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"%(line)s: %(quantity)s invoiced, of which %(in_month)s validated in "
+"%(month)s. The rest comes from other months: check the activity reports. "
+"Validated days by month: %(detail)s."
+msgstr "%(line)s : %(quantity)s facturés, dont %(in_month)s validés en %(month)s. Le reste vient d'autres mois : vérifiez les comptes rendus. Jours validés par mois : %(detail)s."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid "%(line)s: delivered %(old)s, now %(new)s"
+msgstr "%(line)s : livré %(old)s, désormais %(new)s"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"%(mission)s: %(count)s day(s) not delivered, from %(first)s to %(last)s: "
+"they are counted in days while this order is billed per hour."
+msgstr "%(mission)s : %(count)s jour(s) non livré(s), du %(first)s au %(last)s : ils sont comptés en jours alors que cette affaire est facturée à l'heure."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"%(mission)s: %(count)s day(s), from %(first)s to %(last)s, outside the "
+"period of the order or of its lines, counted on the nearest one: check the "
+"delivered quantities."
+msgstr "%(mission)s : %(count)s jour(s), du %(first)s au %(last)s, hors de la période de l'affaire ou de ses lignes, comptés sur la plus proche : vérifiez les quantités livrées."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"%(mission)s: hours of %(count)s day(s) not delivered, from %(first)s to "
+"%(last)s: they are counted in hours while this order is billed per day."
+msgstr "%(mission)s : heures de %(count)s jour(s) non livrées, du %(first)s au %(last)s : elles sont comptées en heures alors que cette affaire est facturée au jour."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"%(mission)s: the delivered quantity of the line \"%(line)s\" could not be "
+"written: %(error)s"
+msgstr "%(mission)s : la quantité livrée de la ligne « %(line)s » n'a pas pu être écrite : %(error)s"
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_product_product__mission_half_day_of_id
+#: model:ir.model.fields,help:mission_report.field_product_template__mission_half_day_of_id
+msgid ""
+"Half day product: the service whose half day it replaces when the order "
+"carries both. Left empty, it replaces the first service of the order, "
+"whatever the order of the lines means."
+msgstr "Article demi-journée : la prestation dont il remplace la demi-journée quand l'affaire porte les deux. Vide, il remplace la première prestation de l'affaire, selon l'ordre des lignes."
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_product_product__mission_half_day_of_id
+#: model:ir.model.fields,field_description:mission_report.field_product_template__mission_half_day_of_id
+msgid "Replaces the half of"
+msgstr "Remplace la demie de"
+
+#. module: mission_report
+#: model:ir.model.fields,help:mission_report.field_product_product__mission_hourly
+#: model:ir.model.fields,help:mission_report.field_product_template__mission_hourly
+msgid ""
+"Service billed in hours on a mission order billed per day: the days and half"
+" days of the reports never go to its line. Its delivered quantity (the hours"
+" of remote assistance, for instance) is entered by hand on the line, as the "
+"total since the start of the order (not the hours of the month). It shows in"
+" hours (\"1 h\") on the quote."
+msgstr "Prestation facturée à l'heure sur une affaire au jour : les jours et demi-journées des comptes rendus ne vont jamais sur sa ligne. Sa quantité livrée (les heures d'assistance à distance, par exemple) se saisit à la main sur la ligne, en cumul depuis le début de l'affaire (et non les heures du mois). Elle s'affiche en heures (« 1 h ») sur le devis."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/mission_orders.py:0
+msgid ""
+"The \"Half days\" box cannot be unticked: half-day entries of the mission "
+"are still to be billed (%(dates)s). Change them first."
+msgstr "La case « Demi-journées » ne peut pas être décochée : des demi-journées de la mission restent à facturer (%(dates)s). Modifiez-les d'abord."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid ""
+"The validated days of the mission changed after this draft was created: "
+"check its quantities."
+msgstr "Les jours validés de la mission ont changé après la création de ce brouillon : vérifiez ses quantités."

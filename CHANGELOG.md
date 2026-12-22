@@ -1,5 +1,24 @@
 # Changelog
 
+## 19.0.2.39.0 - 2026-12-22
+
+Cases where an invoiced quantity could be wrong, or differ without a word:
+
+- A draft invoice gets a note when the delivered quantity of its lines changes after it was created.
+- A new draft invoice holding days of other months than the month it is labelled with says so, month by month.
+- Days that are not delivered (unit of the report different from that of the order), counted outside the period of
+  the order or of its monthly lines, or a delivered quantity that could not be written are noted on the order.
+- Half day product: new field "Replaces the half of", so that the replaced service no longer depends on the order of
+  the lines (left empty: the first service, as before).
+- Half days are checked on every day of a range, not only the first; unticking "Half days" on an order is refused
+  while half-day entries are still to be billed.
+- Hours are kept to four decimals per day and rounded once: three days of 7 h 20 make 22 hours, not 21.99.
+- Lines sharing days in proportion no longer pile up the rounding on the last one.
+- "Days without entry": one mission billed per hour no longer hides the missing days of the whole month.
+- An absence in hours over several days is no longer counted in full on each of them.
+- A public holiday entered in another time zone stays on its day.
+- The month concerned of an invoice no longer changes when it is posted.
+
 ## 19.0.2.38.3 - 2026-12-18
 
 - Margin sheet: "Save in the order" no longer fails with a JavaScript error (the action of the conditions wizard lacked its views).
