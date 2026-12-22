@@ -26,7 +26,7 @@ from markupsafe import Markup, escape
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare, is_html_empty
-from odoo.tools.misc import format_amount, get_lang
+from odoo.tools.misc import babel_locale_parse, format_amount, get_lang
 
 from .activity_report import INTERNAL, INTERNAL_KEY
 from .billing_unit import BILLING_UNITS
@@ -577,7 +577,7 @@ class MissionVoletWizard(models.TransientModel):
     @api.depends('employee_ids', 'date_start', 'date_end', 'order_id', 'mission_billing_unit')
     @api.depends_context('lang')
     def _compute_plan(self):
-        lang = get_lang(self.env).code
+        lang = babel_locale_parse(get_lang(self.env).code)
         for wizard in self:
             months = wizard._months()
             total = sum(days for _month, days in months)
