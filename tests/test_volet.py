@@ -49,12 +49,14 @@ class TestVolet(TestSaleDelivery):
             ('resource_id', '=', False), ('date_from', '>=', '2033-01-01'), ('date_from', '<=', '2033-12-31 23:59')]))
 
     def test_the_estimate_names_the_months_in_the_language_of_the_user(self):
-        for code in ('en_US', 'fr_FR'):
+        for code in ('en_US', 'fr_FR', 'sr@latin'):
             self.env['res.lang']._activate_lang(code)
         wizard = self._wizard()
         wizard.write({'date_start': '2031-05-01', 'date_end': '2031-05-31'})
         self.assertIn("May 2031", str(wizard.with_context(lang='en_US').plan))
         self.assertIn("mai 2031", str(wizard.with_context(lang='fr_FR').plan))
+        # a language code Babel cannot read falls back instead of failing
+        self.assertIn("2031", str(wizard.with_context(lang='sr@latin').plan))
         self.assertEqual(wizard.days, 19.0)
 
     def test_the_wizard_starts_after_the_last_order(self):
