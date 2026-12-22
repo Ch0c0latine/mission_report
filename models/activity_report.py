@@ -23,7 +23,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import format_date
 from odoo.tools.intervals import Intervals
-from odoo.tools.misc import formatLang, get_lang
+from odoo.tools.misc import babel_locale_parse, formatLang, get_lang
 
 from .public_holiday_wizard import mission_timezone
 from .work_time import hours_by_day, work_intervals
@@ -192,7 +192,7 @@ class MissionActivityReport(models.Model):
 
     @api.model
     def _selection_report_month(self):
-        lang = get_lang(self.env).code
+        lang = babel_locale_parse(get_lang(self.env).code)
         return [(str(month), babel_format_date(date(2000, month, 1), 'MMMM', locale=lang).capitalize())
                 for month in range(1, 13)]
 
@@ -203,7 +203,7 @@ class MissionActivityReport(models.Model):
     @api.depends('date_from')
     @api.depends_context('lang')
     def _compute_report_month(self):
-        lang = get_lang(self.env).code
+        lang = babel_locale_parse(get_lang(self.env).code)
         for report in self:
             day = report.date_from
             report.report_month = str(day.month) if day else False
@@ -661,7 +661,7 @@ class MissionActivityReport(models.Model):
         """
         self.ensure_one()
         data = dict(self._get_report_data())
-        locale = get_lang(self.env).code
+        locale = babel_locale_parse(get_lang(self.env).code)
         month = fields.Date.to_date(data['date_from'])
         data['month_label'] = babel_format_date(month, 'MMMM yyyy', locale=locale)
         weekday_labels = [babel_format_date(date(2024, 1, 1) + timedelta(days=index), 'EEEEE', locale=locale)
