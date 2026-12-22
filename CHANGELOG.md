@@ -7,6 +7,8 @@ Ergonomics:
 - An approved mission entry can be modified and deleted by its employee while the report of its month is a draft.
   A submitted or validated month is refused by the server too (also when an entry is moved onto it or cancelled);
   the employee can now put their own submitted report back to draft. A validated one stays with the manager.
+- The employee can no longer add a mission to a submitted or validated month either (the time off officer can).
+- The list of days of a phone also shows the working days without entry.
 - The kind of a saved entry (mission or time off) is read-only, and an approved mission cannot become a time off.
 - "Approve" and "Refuse" are back on the full page of a time off; they stay in the footer of the calendar windows.
 - An entry without mission nor time off type is refused with a message instead of a server error.

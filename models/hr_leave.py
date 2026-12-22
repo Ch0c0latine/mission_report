@@ -486,8 +486,17 @@ class HrLeave(models.Model):
         self._mission_check_entry_has_type(vals_list)
         leaves = super().create(vals_list)
         if self.env.context.get(INTERNAL_KEY) != INTERNAL:
+            leaves._mission_check_new_entries()
             leaves._mission_flag_drafts({}, leaves._mission_counted())
         return leaves
+
+    def _mission_check_new_entries(self):
+        """A mission is not added to a submitted or validated month either, except by the time off officer."""
+        if self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user'):
+            return
+        for leave in self.filtered(lambda leave: leave.project_id and leave.state not in ('refuse', 'cancel')):
+            if leave._mission_locking_report():
+                leave._mission_check_unlocked()
 
     def _mission_check_entry_has_type(self, vals_list):
         """Neither a mission nor a time off: hr_holidays would fail on a KeyError instead of saying it."""
