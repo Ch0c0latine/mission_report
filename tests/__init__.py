@@ -15,3 +15,4 @@ from . import test_heures
 from . import test_cas_limites
 from . import test_margin
 from . import test_translations
+from . import test_anomalies

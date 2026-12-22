@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools import format_date
 
 from .activity_report import INTERNAL, INTERNAL_KEY
 
@@ -223,12 +224,31 @@ class SaleOrder(models.Model):
         return orders
 
     def write(self, vals):
+        had_half_days = self.filtered('mission_half_days') \
+            if 'mission_half_days' in vals and not vals['mission_half_days'] else self.browse()
         result = super().write(vals)
+        had_half_days._mission_check_half_entries()
         # Jeton interne : un drapeau de contexte simple pourrait être posé par un client.
         if self.env.context.get(INTERNAL_KEY) != INTERNAL and (
                 'project_id' in vals or 'mission_date_start' in vals or 'mission_date_end' in vals):
             self._mission_check_periods()
         return result
+
+    def _mission_check_half_entries(self):
+        """Unticking "Half days" is refused while half-day entries not yet in a submitted or validated
+        report, nor invoiced, would no longer be allowed."""
+        for order in self:
+            entries = self.env['hr.leave'].sudo().search([
+                ('project_id', 'in', order._mission_projects().ids), ('mission_duration', '=', 'half'),
+                ('state', 'not in', ('refuse', 'cancel'))])
+            refused = entries.filtered(
+                lambda e: not e._mission_lock_reason() and e._mission_days_refusing_duration())
+            if refused:
+                raise ValidationError(_(
+                    "The \"Half days\" box cannot be unticked: half-day entries of the mission are still to be "
+                    "billed (%(dates)s). Change them first.",
+                    dates=", ".join(format_date(self.env, e.request_date_from)
+                                    for e in refused.sorted('request_date_from'))))
 
     def _mission_check_periods(self):
         """Une mission à plusieurs affaires : périodes renseignées, sans chevauchement."""

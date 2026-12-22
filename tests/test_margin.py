@@ -542,7 +542,7 @@ class TestMargin(TransactionCase):
         # Without a payslip, the salary of the sheet is the one used.
         self.assertAlmostEqual(plain.gross_used, 40000.0, delta=0.01)
         # The help of the salary says it, only when the payslip is filled.
-        view = self.env['mission.margin'].get_views([(False, 'form')])['views']['form']['arch']
+        view = self.env['mission.margin'].with_context(lang='en_US').get_views([(False, 'form')])['views']['form']['arch']
         self.assertIn("takes precedence", view)
 
     def _seller(self, login, department=None):

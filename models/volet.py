@@ -410,15 +410,19 @@ class SaleOrderLine(models.Model):
         return dated.filtered(lambda l: distance(l) == nearest)
 
     def _mission_prorata(self, total):
-        """[(ligne, part)] : ``total`` réparti au prorata des quantités commandées, le reste sur la dernière."""
+        """[(ligne, part)] : ``total`` réparti au prorata des quantités commandées.
+
+        Les arrondis au centième portent sur le cumul : chaque part reste à un centième de sa
+        valeur exacte et la somme fait le total (la dernière ne reçoit pas les arrondis des autres).
+        """
         lines = self.sorted(lambda l: (l.sequence, l.id))
         quantity = sum(lines.mapped('product_uom_qty'))
-        shares, given = [], 0.0
-        for line in lines[:-1]:
-            share = round(total * (line.product_uom_qty / quantity if quantity else 1.0 / len(lines)), 2)
-            shares.append((line, share))
-            given += share
-        shares.append((lines[-1], round(total - given, 2)))
+        shares, given, weight = [], 0.0, 0.0
+        for index, line in enumerate(lines):
+            weight += line.product_uom_qty / quantity if quantity else 1.0 / len(lines)
+            upto = round(total if index == len(lines) - 1 else total * weight, 2)
+            shares.append((line, round(upto - given, 2)))
+            given = upto
         return shares
 
 

@@ -22,6 +22,7 @@ from babel.dates import format_date as babel_format_date
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import format_date
+from odoo.tools.intervals import Intervals
 from odoo.tools.misc import formatLang, get_lang
 
 from .public_holiday_wizard import mission_timezone
@@ -179,8 +180,21 @@ class MissionActivityReport(models.Model):
             report.absence_days = data['absence_total']
             report.potential_hours = data['potential_hours'] or 0.0
             report.mission_hours = data['mission_hours_total']
-            report.missing_days = 0.0 if data['mission_hours_total'] else max(
-                0.0, data['potential_days'] - data['mission_total'] - data['absence_total'])
+            report.missing_days = report._missing_days(data)
+
+    @api.model
+    def _missing_days(self, data):
+        """Working days without entry, day by day. A day with hours of a mission billed per hour counts as
+        entered (hours cannot be compared with days); the other days of the month are still checked."""
+        hours = data.get('mission_hour_totals') or []
+        missing = 0.0
+        for index, value in enumerate(data.get('totals') or []):
+            if value is None or data['days'][index]['holiday'] or data['days'][index]['weekend']:
+                continue
+            if index < len(hours) and hours[index]:
+                continue
+            missing += max(0.0, 1.0 - value)
+        return round(missing, 2)
 
     @api.depends('employee_id', 'date_from', 'state', 'snapshot', 'comment',
                  'note_ids.date', 'note_ids.note')
@@ -374,6 +388,9 @@ class MissionActivityReport(models.Model):
             else:
                 per_day = 1.0
             entry_hours = None
+            shares = None
+            if entry.request_unit_hours and entry.request_date_from != entry.request_date_to:
+                shares = self._hour_entry_days(employee, entry)
             day = max(entry.request_date_from, date_from)
             while day <= min(entry.request_date_to, date_to):
                 # Des heures que la société compte toutes (hors horaire) valent aussi un samedi ou
@@ -387,7 +404,7 @@ class MissionActivityReport(models.Model):
                     if off_day and unit != 'hour':
                         day += timedelta(days=1)
                         continue
-                    value = per_day
+                    value = per_day if shares is None else shares.get(day, 0.0)
                     if unit == 'hour':
                         if entry_hours is None:
                             entry_hours = entry._mission_hours_by_day()
@@ -402,7 +419,7 @@ class MissionActivityReport(models.Model):
                         'values': {},
                     })
                 else:
-                    value = per_day
+                    value = per_day if shares is None else shares.get(day, 0.0)
                     line = absences.setdefault(entry.work_entry_type_id.id, {
                         'leave_type_id': entry.work_entry_type_id.id,
                         'label': entry.work_entry_type_id.display_name,
@@ -413,8 +430,9 @@ class MissionActivityReport(models.Model):
                 day += timedelta(days=1)
 
         def finish(line):
+            # Four decimals per day: two would add up (7 h 20 is 7.3333 h); totals are rounded once.
             # Working days without an entry hold 0, as on a paper report.
-            values = [round(line['values'].get(day.day, 0.0), 2)
+            values = [round(line['values'].get(day.day, 0.0), 4)
                       if is_working(day) or line['values'].get(day.day) else None
                       for day in days]
             line['values'] = values
@@ -463,6 +481,21 @@ class MissionActivityReport(models.Model):
             'absence_total': sum(line['total'] for line in absence_lines),
         }
 
+    def _hour_entry_days(self, employee, entry):
+        """{date: days} of an entry in hours over several days: its number of days shared over its working
+        days in proportion to the hours of each, instead of counted in full on every day."""
+        work, tz = work_intervals(self.env, employee, entry.request_date_from, entry.request_date_to)
+        if work is None or not (entry.date_from and entry.date_to):
+            return None
+        work = work & Intervals([(pytz.utc.localize(entry.date_from).astimezone(tz),
+                                  pytz.utc.localize(entry.date_to).astimezone(tz),
+                                  self.env['resource.calendar.attendance'])])
+        hours = hours_by_day(work)
+        total = sum(hours.values())
+        if not total:
+            return None
+        return {day: entry.number_of_days * value / total for day, value in hours.items()}
+
     @api.model
     def _get_working_weekdays(self, employee):
         """Weekdays (0 = Monday) the employee's working schedule works."""
@@ -495,10 +528,16 @@ class MissionActivityReport(models.Model):
         ])
         holidays = {}
         for leave in leaves:
-            first = pytz.utc.localize(leave.date_from).astimezone(tz).date()
-            last = pytz.utc.localize(leave.date_to).astimezone(tz).date()
-            day = max(first, date_from)
-            while day <= min(last, date_to):
+            start = pytz.utc.localize(leave.date_from).astimezone(tz)
+            stop = pytz.utc.localize(leave.date_to).astimezone(tz)
+            # A whole day entered in another time zone (that of the company) overflows on the day before
+            # or after: it is the day whose noon it covers. A part of a day keeps its dates.
+            whole = leave.date_to - leave.date_from >= timedelta(hours=20)
+            day = max(start.date(), date_from)
+            while day <= min(stop.date(), date_to):
+                if whole and not start <= tz.localize(datetime.combine(day, time(12))) <= stop:
+                    day += timedelta(days=1)
+                    continue
                 holidays[day] = leave.name or _("Public holiday")
                 day += timedelta(days=1)
         return holidays
@@ -583,7 +622,8 @@ class MissionActivityReport(models.Model):
         """1 -> "1", 0.5 -> "0.5" (in the current language), None -> ""."""
         if value is None:
             return ''
-        if float(value).is_integer():
+        value = round(float(value), 2)
+        if value.is_integer():
             return str(int(value))
         return formatLang(self.env, value, digits=2).rstrip('0')
 

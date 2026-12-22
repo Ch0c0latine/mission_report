@@ -45,11 +45,16 @@ class ProductTemplate(models.Model):
         help="Service with a price of its own for half a day: on a mission order billed per day with "
              "half days, each half day delivers one unit of it, instead of half a unit of the first "
              "service of the order.")
+    mission_half_day_of_id = fields.Many2one(
+        'product.template', string="Replaces the half of", domain=[('type', '=', 'service')],
+        help="Half day product: the service whose half day it replaces when the order carries both. Left "
+             "empty, it replaces the first service of the order, whatever the order of the lines means.")
     mission_hourly = fields.Boolean(
         string="Billed by the hour, apart",
         help="Service billed in hours on a mission order billed per day: the days and half days of the "
              "reports never go to its line. Its delivered quantity (the hours of remote assistance, for "
-             "instance) is entered by hand on the line. It shows in hours (\"1 h\") on the quote.")
+             "instance) is entered by hand on the line, as the total since the start of the order (not the hours of "
+             "the month). It shows in hours (\"1 h\") on the quote.")
     mission_flat_fee = fields.Boolean(
         string="Flat fee",
         help="Service sold for a fixed price (a welding file, for instance): the days of the reports "
