@@ -83,6 +83,10 @@
             <xpath expr="//label[@for='work_entry_type_id']/parent::div" position="attributes">
                 <attribute name="invisible">entry_type != 'leave'</attribute>
             </xpath>
+            <!-- The cell of the field too: hiding the field alone leaves an empty box on a phone. -->
+            <xpath expr="//field[@name='work_entry_type_id']/parent::div" position="attributes">
+                <attribute name="invisible">entry_type != 'leave'</attribute>
+            </xpath>
 
             <!-- Employé : le formulaire de gestion d'Odoo (celui des responsables) le montre en tête, avant
                  la mission ; un salarié saisit pour lui-même. -->

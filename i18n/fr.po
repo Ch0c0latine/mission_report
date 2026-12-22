@@ -209,10 +209,10 @@ msgstr ""
 #. module: mission_report
 #: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_view_kanban_inherit_mission_report
 msgid ""
-"<i class=\"fa fa-calendar me-1\" role=\"img\" aria-label=\"Calendar\"/>See "
-"in the overview"
+"<i class=\"oi me-1\" data-icon=\"calendar_month\" role=\"img\" aria-"
+"label=\"Calendar\"/>See in the overview"
 msgstr ""
-"<i class=\"fa fa-calendar me-1\" role=\"img\" aria-"
+"<i class=\"oi me-1\" data-icon=\"calendar_month\" role=\"img\" aria-"
 "label=\"Calendrier\"/>Voir dans la vue d'ensemble"
 
 #. module: mission_report
@@ -5766,3 +5766,27 @@ msgstr "Validation d'un mois incomplet"
 #: model_terms:ir.ui.view,arch_db:mission_report.activity_report_grid
 msgid "<span>No entry</span>"
 msgstr "<span>Sans saisie</span>"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_view_form_inherit_mission_report
+msgid "Moment of the day"
+msgstr "Moment de la journée"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:hr_holidays.hr_leave_view_form
+msgid ""
+"<span class=\"text-muted text-nowrap\" "
+"invisible=\"work_entry_type_request_unit == 'hour'\">day(s)</span>"
+msgstr ""
+"<span class=\"text-muted text-nowrap\" "
+"invisible=\"work_entry_type_request_unit == 'hour'\">jour(s)</span>"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:hr_holidays.hr_leave_view_form
+msgid "A supporting document is required for this type of time type."
+msgstr "Un justificatif est demandé pour ce type de congé."
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:hr_holidays.hr_leave_view_form
+msgid "<span class=\"o_stat_text\">Calendar</span>"
+msgstr "<span class=\"o_stat_text\">Calendrier</span>"
