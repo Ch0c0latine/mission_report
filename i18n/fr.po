@@ -5761,3 +5761,8 @@ msgstr "Valider quand même"
 #: model:ir.model,name:mission_report.model_mission_activity_report_validation
 msgid "Validation of an incomplete month"
 msgstr "Validation d'un mois incomplet"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.activity_report_grid
+msgid "<span>No entry</span>"
+msgstr "<span>Sans saisie</span>"

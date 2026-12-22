@@ -99,6 +99,20 @@ class TestErgonomics(TransactionCase):
         entry.with_user(self.user).unlink()
         self.assertFalse(entry.exists())
 
+    def test_entry_is_not_added_to_a_submitted_month(self):
+        self._entry()
+        report = self._report()
+        report.action_submit()
+        with self.assertRaisesRegex(UserError, "Back to draft"), self.cr.savepoint():
+            self._entry('2026-11-03')
+        officer = new_test_user(self.env, 'ergo_officer_mission_report',
+                                groups='base.group_user,hr_holidays.group_hr_holidays_user')
+        self.assertTrue(self.env['hr.leave'].with_user(officer).create({
+            'employee_id': self.employee.id, 'project_id': self.project.id,
+            'request_date_from': '2026-11-04', 'request_date_to': '2026-11-04'}))
+        report.with_user(self.user).action_reset_to_draft()
+        self.assertTrue(self._entry('2026-11-03'))
+
     def test_entry_cannot_be_moved_onto_a_submitted_month(self):
         self._report('2026-10-01').action_submit()
         entry = self._entry()

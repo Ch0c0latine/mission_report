@@ -273,9 +273,11 @@ class MissionActivityReport(models.Model):
             if not (report.employee_id and report.date_from):
                 report.preview_html = False
                 continue
+            data = report._get_render_data()
+            data['missing_amounts'] = report._missing_day_amounts(data)
             report.preview_html = self.env['ir.qweb']._render(
                 'mission_report.activity_report_grid',
-                {'data': report._get_render_data(), 'lines': 'all', 'preview': True,
+                {'data': data, 'lines': 'all', 'preview': True,
                  'format_days': report._format_days})
 
     def _creation_message(self):
@@ -368,17 +370,23 @@ class MissionActivityReport(models.Model):
         """The days counted in "Days without entry", as "3" or "3 (0.5)" for a part of a day."""
         self.ensure_one()
         data = self._get_report_data()
+        return [str(data['days'][index]['day']) if missing >= 1
+                else "%s (%s)" % (data['days'][index]['day'], self._format_days(missing))
+                for index, missing in self._missing_day_amounts(data).items()]
+
+    @api.model
+    def _missing_day_amounts(self, data):
+        """{index of the day: part of the day without entry}, for the working days not fully entered."""
         hours = data.get('mission_hour_totals') or []
-        labels = []
+        amounts = {}
         for index, value in enumerate(data.get('totals') or []):
             day = data['days'][index]
             if value is None or day['holiday'] or day['weekend'] or (index < len(hours) and hours[index]):
                 continue
             missing = round(1.0 - value, 2)
             if missing > 0:
-                labels.append(str(day['day']) if missing >= 1
-                              else "%s (%s)" % (day['day'], self._format_days(missing)))
-        return labels
+                amounts[index] = missing
+        return amounts
 
     def action_validate_checked(self):
         """Button "Validate": one confirmation that names the days without entry, none when there are none."""
