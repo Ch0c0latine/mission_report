@@ -1,5 +1,13 @@
 # Changelog
 
+## 20.0.2.40.1 - 2026-12-22
+
+Window of an entry, in French:
+
+- No more empty box on a phone for a mission (cell of the hidden time off type).
+- "Moment of the day", "day(s)", "Calendar", the supporting document notice and the "See in the overview" link of
+  the entry cards are translated.
+
 ## 20.0.2.40.0 - 2026-12-22
 
 Ergonomics:
