@@ -62,6 +62,17 @@
             .o_activity_grid .o_note { font-size: 8px; white-space: normal; word-break: break-word; line-height: 1.1; }
             .o_activity_comment { margin-top: 6px; font-size: 10.5px; white-space: pre-wrap; }
             .o_activity_preview .o_activity_comment { font-size: 12px; }
+            .o_activity_preview .o_activity_scroll { overflow-x: auto; }
+            .o_activity_preview .o_activity_scroll .o_activity_grid { min-width: 860px; }
+            .o_activity_preview .o_activity_days { display: none; font-size: 14px; }
+            .o_activity_day { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #dee2e6; }
+            .o_activity_day > strong { flex: 0 0 62px; }
+            .o_activity_day > div { flex: 1; min-width: 0; }
+            .o_activity_line { display: flex; justify-content: space-between; gap: 8px; }
+            @media (max-width: 600px) {
+                .o_activity_preview .o_activity_scroll { display: none; }
+                .o_activity_preview .o_activity_days { display: block; }
+            }
         </style>
         <t t-set="show_absences" t-value="lines == 'all'"/>
         <t t-set="days" t-value="data['days']"/>
@@ -73,6 +84,23 @@
              content ("10", "D", "1"...). -->
         <t t-set="day_width" t-value="str(round((59.0 if has_hours else 64.0) / len(days), 3))"/>
         <div t-att-class="'o_activity_preview' if preview else None">
+        <div t-if="preview" class="o_activity_days">
+            <t t-foreach="days" t-as="day">
+                <t t-set="entries" t-value="[line for line in data['missions'] + (data['absences'] if show_absences else []) if line['values'][day_index]]"/>
+                <div class="o_activity_day" t-if="entries or data['notes'][day_index]">
+                    <strong><t t-out="day['weekday_name']"/> <t t-out="day['day']"/></strong>
+                    <div>
+                        <div class="o_activity_line" t-foreach="entries" t-as="line">
+                            <span><t t-if="line.get('project')"><t t-if="line['partner']"><t t-out="line['partner']"/> - </t><t t-out="line['project']"/></t><t t-else="" t-out="line['label']"/></span>
+                            <span style="white-space: nowrap;"><t t-out="format_days(line['values'][day_index])"/> <t t-if="line.get('unit', 'day') == 'day' and line['values'][day_index] &lt;= 1">day</t><t t-else="" t-out="units[line.get('unit', 'day')]"/></span>
+                        </div>
+                        <div t-if="data['notes'][day_index]" t-out="data['notes'][day_index]"/>
+                    </div>
+                </div>
+            </t>
+            <div t-if="not data['missions'] and not data['absences']"><i>No mission this month.</i></div>
+        </div>
+        <div t-att-class="'o_activity_scroll' if preview else None">
         <table class="o_activity_grid">
             <colgroup>
                 <col style="width: 17%;"/>
@@ -153,6 +181,7 @@
                     t-out="data['notes'][day_index]"/>
             </tr>
         </table>
+        </div>
         <div t-if="data.get('comment')" class="o_activity_comment" t-out="data['comment']"/>
         </div>
     </template>

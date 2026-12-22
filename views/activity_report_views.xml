@@ -24,6 +24,41 @@
         </field>
     </record>
 
+    <!-- Phones read the cards: the status of the list was off the screen. -->
+    <record id="mission_activity_report_view_kanban" model="ir.ui.view">
+        <field name="name">mission.activity.report.kanban</field>
+        <field name="model">mission.activity.report</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile">
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="employee_id" class="fw-bold"/>
+                            <field name="state" widget="badge"
+                                   decoration-info="state == 'submitted'" decoration-success="state == 'validated'"/>
+                        </div>
+                        <field name="month_label"/>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="mission_activity_report_validation_view_form" model="ir.ui.view">
+        <field name="name">mission.activity.report.validation.form</field>
+        <field name="model">mission.activity.report.validation</field>
+        <field name="arch" type="xml">
+            <form string="Validate an incomplete month">
+                <field name="report_id" invisible="1"/>
+                <field name="message" nolabel="1" readonly="1"/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Validate anyway" class="btn-primary"/>
+                    <button special="cancel" string="Discard"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
     <record id="mission_activity_report_view_form" model="ir.ui.view">
         <field name="name">mission.activity.report.form</field>
         <field name="model">mission.activity.report</field>
@@ -32,10 +67,12 @@
                 <header>
                     <button name="action_submit" type="object" string="Submit" class="btn-primary"
                             invisible="state != 'draft' or not id"/>
-                    <button name="action_validate" type="object" string="Validate" class="btn-primary"
-                            invisible="state != 'submitted'"/>
+                    <field name="can_validate" invisible="1"/>
+                    <field name="can_reset" invisible="1"/>
+                    <button name="action_validate_checked" type="object" string="Validate" class="btn-primary"
+                            invisible="state != 'submitted' or not can_validate"/>
                     <button name="action_reset_to_draft" type="object" string="Back to draft"
-                            invisible="state == 'draft'"
+                            invisible="state == 'draft' or not can_reset"
                             confirm="The report goes back to the employee, who can correct and submit it again."/>
                     <button name="%(mission_report.action_report_activity_internal)d" type="action"
                             string="Export PDF" invisible="not id"/>
@@ -49,12 +86,13 @@
                     <div class="alert alert-warning" role="alert" invisible="not holidays_warning or state != 'draft'">
                         <field name="holidays_warning"/>
                         <button name="action_generate_holidays" type="object" class="btn btn-link p-0 ms-2"
-                                string="Generate the French public holidays"/>
+                                string="Generate the French public holidays"
+                                groups="hr_holidays.group_hr_holidays_manager"/>
+                        <span class="ms-2" groups="!hr_holidays.group_hr_holidays_manager">Ask your manager to enter them.</span>
                     </div>
                     <div class="alert alert-warning" role="alert" invisible="missing_days &lt;= 0 or state == 'validated'">
-                        <field name="missing_days" class="oe_inline fw-bold"/>
-                        working days of the month have no mission and no time off entered. Enter them before
-                        validating: a month validated incomplete is invoiced incomplete.
+                        <field name="missing_days" class="oe_inline fw-bold me-1"/>
+                        <div class="d-inline">working days of the month have no mission and no time off entered. Enter them before validating: a month validated incomplete is invoiced incomplete.</div>
                     </div>
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
@@ -138,7 +176,7 @@
     <record id="action_mission_activity_report_my" model="ir.actions.act_window">
         <field name="name">My activity reports</field>
         <field name="res_model">mission.activity.report</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,kanban,form</field>
         <field name="domain">[('user_id', '=', uid)]</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No activity report yet.</p>
@@ -150,8 +188,8 @@
     <record id="action_mission_activity_report_all" model="ir.actions.act_window">
         <field name="name">Activity reports</field>
         <field name="res_model">mission.activity.report</field>
-        <field name="view_mode">list,form</field>
-        <field name="context">{}</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="context">{'search_default_submitted': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No activity report to show.</p>
         </field>

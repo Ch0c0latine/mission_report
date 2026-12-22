@@ -1,5 +1,28 @@
 # Changelog
 
+## 20.0.2.40.0 - 2026-12-22
+
+Ergonomics:
+
+- An approved mission entry can be modified and deleted by its employee while the report of its month is a draft.
+  A submitted or validated month is refused by the server too (also when an entry is moved onto it or cancelled);
+  the employee can now put their own submitted report back to draft. A validated one stays with the manager.
+- The kind of a saved entry (mission or time off) is read-only, and an approved mission cannot become a time off.
+- "Approve" and "Refuse" are back on the full page of a time off; they stay in the footer of the calendar windows.
+- An entry without mission nor time off type is refused with a message instead of a server error.
+- "Validate" and "Back to draft" are shown to those allowed to use them; "Generate the French public holidays"
+  to the time off administrators.
+- Submitting a report creates one activity for the manager (no e-mail), done when the report is validated or
+  sent back.
+- Time off: the first type with days left on an allocation is preselected, otherwise none, and the form says why.
+  An employee without any mission is told what to do.
+- Validating a month with missing days asks for one confirmation naming them and the time off still pending.
+- A new report proposes the first month without one. Team reports open on those to validate; lists have cards
+  on phones, and the month of the report is a list of days on a narrow screen.
+- Calendar boxes show the days and the client; the side panel is folded below 1024 px; the employee field is
+  shown to those who enter for others; "1 day" instead of "1 days"; the IGD menu says what IGD are.
+- The missing-days warning of a report is translated.
+
 ## 20.0.2.39.0 - 2026-12-22
 
 Cases where an invoiced quantity could be wrong, or differ without a word:

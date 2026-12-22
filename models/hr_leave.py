@@ -20,6 +20,9 @@ from .activity_report import INTERNAL, INTERNAL_KEY
 ACTIVITY_TYPE_NAMES = ('Activity', 'Activité')
 from .work_time import hours_by_day, work_intervals
 
+#: Context key of a recomputation of the form, set with the token of the module: a client cannot forge it.
+FORM_KEY = 'mission_report_form'
+
 
 class HrLeave(models.Model):
     _inherit = 'hr.leave'
@@ -62,6 +65,12 @@ class HrLeave(models.Model):
         readonly=False,
         help="Switches between a Mission entry (default) and a Time off entry."
     )
+    # Own saved mission entry that no submitted or validated report and no posted invoice holds: it can
+    # still be modified and deleted, although it is approved.
+    mission_editable = fields.Boolean(compute='_compute_mission_editable')
+    mission_locked_message = fields.Char(compute='_compute_mission_editable')
+    mission_can_choose_employee = fields.Boolean(compute='_compute_mission_can_choose_employee')
+    mission_no_leave_right = fields.Boolean(compute='_compute_mission_no_leave_right')
     # Mission facturée à l'heure : la saisie compte des heures. Le type « Activité » est en
     # heures, mais une mission prend par défaut des journées entières ; la durée choisie ici
     # donne la demi-journée ou les heures personnalisées. Odoo 20 n'a plus les cases
@@ -80,6 +89,76 @@ class HrLeave(models.Model):
     mission_half = fields.Boolean(
         string="Half day", compute='_compute_mission_half', inverse='_inverse_mission_half',
         help="The entry counts half a day, morning or afternoon.")
+
+    @api.depends('project_id', 'employee_id', 'state', 'request_date_from', 'request_date_to')
+    @api.depends_context('uid', 'lang')
+    def _compute_mission_editable(self):
+        for leave in self:
+            # The saved entry, not what is being typed in the form.
+            saved = leave._origin
+            editable, message = False, False
+            if saved.id and saved._mission_is_own_entry():
+                reason = saved._mission_lock_reason()
+                if reason:
+                    message = "%s %s" % (reason, saved._mission_unlock_hint())
+                else:
+                    editable = True
+            leave.mission_editable = editable
+            leave.mission_locked_message = message
+
+    def _mission_is_own_entry(self):
+        """A mission entry of the user's own employee, neither refused nor cancelled."""
+        self.ensure_one()
+        entry = self.sudo()
+        return bool(entry.project_id) and entry.employee_id.user_id == self.env.user \
+            and entry.state not in ('refuse', 'cancel')
+
+    def has_access(self, operation):
+        # The form asks for the write access before each recomputation (onchange), which saves nothing: a free
+        # mission entry is modified by its employee although approved. write() itself decides what is saved.
+        if operation == 'write' and self.env.context.get(FORM_KEY) == INTERNAL and self and all(
+                entry._mission_is_own_entry() and not entry._mission_lock_reason() for entry in self):
+            return True
+        return super().has_access(operation)
+
+    @api.depends('employee_id')
+    @api.depends_context('uid')
+    def _compute_mission_can_choose_employee(self):
+        user = self.env.user
+        team = user.has_group('hr_holidays.group_hr_holidays_user') or bool(
+            self.env['hr.employee'].sudo().search_count(
+                ['|', ('leave_manager_id', '=', user.id), ('parent_id.user_id', '=', user.id)], limit=1))
+        for leave in self:
+            leave.mission_can_choose_employee = team or leave.employee_id.sudo().user_id != user
+
+    def _mission_default_leave_type(self):
+        """The first time off type, in the order of the list, on which the employee has days left.
+
+        A type without allocation (unpaid, sick leave) is never chosen for them: they pick it."""
+        self.ensure_one()
+        Type = self.env['hr.work.entry.type']
+        employee = self.employee_id
+        if not employee:
+            return Type
+        date_from = fields.Date.to_date(self.request_date_from) or fields.Date.context_today(self)
+        date_to = fields.Date.to_date(self.request_date_to) or date_from
+        Type = Type.with_context(
+            employee_id=employee.id, default_employee_id=employee.id, leave_date_from=date_from,
+            default_date_from=datetime.combine(date_from, time.min),
+            default_date_to=datetime.combine(date_to, time.min))
+        # .ids: the origins, the types of a record being typed are not the same records.
+        allowed = set(self.allowed_work_entry_type_ids.ids)
+        for leave_type in Type.search([('requires_allocation', '=', True)]).filtered(lambda kind: kind.id in allowed):
+            if not self._is_activity_leave_type(leave_type) and leave_type.has_valid_allocation \
+                    and (leave_type.allows_negative or leave_type.virtual_remaining_leaves > 0):
+                return leave_type
+        return self.env['hr.work.entry.type']
+
+    @api.depends('entry_type', 'work_entry_type_id', 'employee_id', 'request_date_from', 'request_date_to')
+    def _compute_mission_no_leave_right(self):
+        for leave in self:
+            leave.mission_no_leave_right = leave.entry_type == 'leave' and not leave.work_entry_type_id \
+                and not leave._mission_default_leave_type()
 
     @api.depends('project_id', 'request_date_from')
     def _compute_mission_hourly(self):
@@ -141,8 +220,21 @@ class HrLeave(models.Model):
                 hours, minutes = divmod(round(abs(leave.number_of_hours) * 60), 60)
                 leave.duration_display = "%d:%02d %s" % (hours, minutes, _("hours"))
             else:
-                leave.duration_display = "%g %s" % (
-                    float_round(leave.number_of_days, precision_digits=2), _("days"))
+                days = float_round(leave.number_of_days, precision_digits=2)
+                leave.duration_display = "%s %s" % (
+                    self.env['mission.activity.report']._format_days(days), _("day") if abs(days) <= 1 else _("days"))
+
+    @api.depends('project_id', 'partner_id', 'mission_duration')
+    @api.depends_context('short_name', 'hide_employee_name', 'groupby', 'lang')
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        # Box of the calendar: the days first (a phone only shows the start), then the client.
+        if self.env.context.get('short_name'):
+            for leave in self.filtered('project_id'):
+                amount = leave.duration_display if leave.mission_hourly \
+                    else self.env['mission.activity.report']._format_days(leave.number_of_days)
+                who = leave.partner_id or leave.project_id
+                leave.display_name = "%s · %s" % (amount, who.sudo().display_name)
 
     def _get_durations(self, check_work_entry_type=True, resource_calendar=None, additional_domain=None):
         # Une demi-journée de mission compte la moitié des heures du jour, quelle que soit la
@@ -307,13 +399,19 @@ class HrLeave(models.Model):
         if self.entry_type == 'leave':
             self.project_id = False
             if not self.work_entry_type_id or self._is_activity_leave_type(self.work_entry_type_id):
-                self.work_entry_type_id = self.env['hr.work.entry.type'].search([], limit=1)
+                self.work_entry_type_id = self._mission_default_leave_type()
+            # Without any type yet, the computed nature would fall back to "Mission".
+            self.entry_type = 'leave'
         else:
             # Le type « Activité » (en heures) est celui du formulaire dès la saisie : Odoo 20 fonde les
             # heures, les dates et la durée du formulaire sur l'unité du type.
             self.work_entry_type_id = self._get_default_activity_leave_type()
             if not self.project_id:
                 self.project_id = self.available_project_ids[:1]
+
+    def onchange(self, values, field_names, fields_spec):
+        records = self.with_context(**{FORM_KEY: INTERNAL}) if self else self
+        return super(HrLeave, records).onchange(values, field_names, fields_spec)
 
     @api.model
     def default_get(self, fields_list):
@@ -421,10 +519,18 @@ class HrLeave(models.Model):
             elif 'project_id' not in vals and vals.get('work_entry_type_id') and                     not self._is_activity_leave_type(self.env['hr.work.entry.type'].browse(vals['work_entry_type_id'])):
                 # Un congé créé par code (congé groupé, import) : pas de mission par défaut.
                 vals['project_id'] = False
+        self._mission_check_entry_has_type(vals_list)
         leaves = super().create(vals_list)
         if self.env.context.get(INTERNAL_KEY) != INTERNAL:
             leaves._mission_flag_drafts({}, leaves._mission_counted())
         return leaves
+
+    def _mission_check_entry_has_type(self, vals_list):
+        """Neither a mission nor a time off: hr_holidays would fail on a KeyError instead of saying it."""
+        if self.env.context.get('leave_fast_create'):
+            return
+        if any(not vals.get('work_entry_type_id') for vals in vals_list):
+            raise UserError(_("Choose a mission or a time off type before saving the entry."))
 
     @api.model
     def _mission_prepare_duration(self, vals, project, employee=None):
@@ -496,17 +602,33 @@ class HrLeave(models.Model):
             return _("draft %(ref)s, %(month)s", ref=move.ref, month=month)
         return _("draft of %(month)s", month=month)
 
+    def _mission_unlock_hint(self):
+        """What to do to change an entry that a report or an invoice holds."""
+        self.ensure_one()
+        report = self._mission_locking_report()
+        if report.state == 'submitted' and self.employee_id.sudo().user_id == self.env.user:
+            return _("Put your report back to draft first (\"Back to draft\" on the report).")
+        if not self.env.user.has_group('hr_holidays.group_hr_holidays_user'):
+            return _("Ask your manager or the HR officer to reopen the report.")
+        return ""
+
+    def _mission_locking_report(self):
+        """The submitted or validated report that holds days of the entry."""
+        self.ensure_one()
+        start = self.request_date_from
+        Report = self.env['mission.activity.report'].sudo()
+        if not start or not self.employee_id:
+            return Report
+        return Report.search([
+            ('employee_id', '=', self.employee_id.id), ('state', 'in', ('submitted', 'validated')),
+            ('date_from', '<=', self.request_date_to or start), ('date_to', '>=', start)], limit=1)
+
     def _mission_lock_reason(self):
         """Le motif qui interdit de modifier les journées de la saisie, sinon False."""
         self.ensure_one()
-        start = self.request_date_from
-        end = self.request_date_to or start
-        if not start or not self.employee_id:
+        if not self.request_date_from or not self.employee_id:
             return False
-        Report = self.env['mission.activity.report'].sudo()
-        report = Report.search([
-            ('employee_id', '=', self.employee_id.id), ('state', 'in', ('submitted', 'validated')),
-            ('date_from', '<=', end), ('date_to', '>=', start)], limit=1)
+        report = self._mission_locking_report()
         if report:
             return _("This entry is part of the report \"%(report)s\" (%(state)s): its days can no "
                      "longer be changed.", report=report.display_name,
@@ -571,14 +693,16 @@ class HrLeave(models.Model):
                 message_type='comment', subtype_xmlid='mail.mt_note')
 
     def _mission_check_unlocked(self):
-        officer = self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user')
         for leave in self:
             reason = leave._mission_lock_reason()
             if reason:
-                if not officer:
-                    reason = "%s %s" % (reason, _(
-                        "Ask your manager or the HR officer to reopen the report."))
-                raise UserError(reason)
+                hint = leave._mission_unlock_hint()
+                raise UserError("%s %s" % (reason, hint) if hint else reason)
+
+    def _action_user_cancel(self, reason=None):
+        # Cancelling takes the days out of a report as deleting does.
+        self._mission_check_unlocked()
+        return super()._action_user_cancel(reason)
 
     def _mission_prepare_edit(self, vals=None):
         """Les saisies d'activité se corrigent tant qu'aucun compte rendu soumis ni facture ne les reprend.
@@ -591,6 +715,15 @@ class HrLeave(models.Model):
         records = self.sudo()
         if not records or not all(leave.project_id for leave in records):
             return self
+        # A mission turned into a time off would be a time off nobody approved: no rights of a manager for that.
+        vals = vals or {}
+        leave_type = vals.get('work_entry_type_id')
+        if ('project_id' in vals and not vals['project_id']) or (
+                leave_type and not self._is_activity_leave_type(self.env['hr.work.entry.type'].browse(leave_type))):
+            if not (self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user')) \
+                    and any(leave.state == 'validate' for leave in records):
+                raise UserError(_("An approved mission entry cannot become a time off: delete it, then enter "
+                                  "the time off."))
         edited = self.with_context(leave_skip_state_check=True)
         if self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user'):
             return edited
@@ -647,6 +780,10 @@ class HrLeave(models.Model):
                     "dates."))
 
     def write(self, vals):
+        if 'work_entry_type_id' in vals and not vals['work_entry_type_id'] and (
+                vals.get('project_id') or ('project_id' not in vals and all(self.sudo().mapped('project_id')))):
+            # The form empties the type when the mission changes: the entry keeps its "Activity" type.
+            vals = {key: value for key, value in vals.items() if key != 'work_entry_type_id'}
         if not self.env.context.get(INTERNAL_KEY) == INTERNAL:
             self = self._mission_prepare_edit(vals)
         # Self-heal records still pointing at a stale/misconfigured Activité type
@@ -667,10 +804,23 @@ class HrLeave(models.Model):
             return self._mission_write(vals)
         before = self._mission_counted()
         result = self._mission_write(vals)
+        if any(f in vals for f in self.MISSION_LOCK_FIELDS):
+            # Moved onto a month whose report is submitted or validated: refused as well.
+            for leave in self.filtered(lambda leave: leave.state not in ('refuse', 'cancel')):
+                if leave._mission_locking_report():
+                    leave._mission_check_unlocked()
         self._mission_flag_drafts(before, self._mission_counted())
         return result
 
     def _mission_write(self, vals):
+        result = self._mission_write_dates(vals)
+        if self.env.context.get('leave_skip_state_check'):
+            # Recomputed now, with these rights: the reading that follows the saving of the form would recompute
+            # as the employee, and Odoo would refuse the dates of an approved entry.
+            self.env.flush_all()
+        return result
+
+    def _mission_write_dates(self, vals):
         if 'request_date_from' in vals or 'request_date_to' in vals:
             result = True
             for leave in self:
@@ -904,6 +1054,9 @@ class HrLeave(models.Model):
         'hr_holidays.menu_open_department_leave_approve',
         # views/activity_report_views.xml
         'mission_report.menu_mission_activity_report_all',
+        # views/igd_views.xml: renamed, the French of the former name would stay on an update.
+        'mission_report.menu_mission_igd',
+        'mission_report.action_mission_igd_wizard',
         # views/hr_leave_views.xml
         'hr_holidays.hr_leave_action_my',
         'hr_holidays.hr_leave_action_action_approve_department',
@@ -926,6 +1079,8 @@ class HrLeave(models.Model):
         'hr_holidays.hr_leave_menu_my': "Mes saisies",
         'hr_holidays.menu_open_department_leave_approve': "Saisies de l'équipe",
         'mission_report.menu_mission_activity_report_all': "Comptes rendus de l'équipe",
+        'mission_report.menu_mission_igd': "Générer les indemnités de grand déplacement (IGD)",
+        'mission_report.action_mission_igd_wizard': "Générer les indemnités de grand déplacement (IGD)",
         'hr_holidays.hr_leave_action_my': "Mes saisies",
         'hr_holidays.hr_leave_action_action_approve_department': "Saisies",
         'hr_holidays.action_hr_holidays_dashboard': "Vue d'ensemble",

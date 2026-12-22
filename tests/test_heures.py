@@ -180,7 +180,7 @@ class TestHeures(TransactionCase):
         form.project_id = self.project_d
         self.assertFalse(form.mission_hourly)
         self.assertEqual(form.mission_duration, 'day')
-        self.assertEqual(form.duration_display, "1 jours")
+        self.assertEqual(form.duration_display, "1 jour")
 
     def test_une_mission_au_jour_se_saisit_en_journees(self):
         with self.assertRaises(ValidationError):
@@ -191,7 +191,7 @@ class TestHeures(TransactionCase):
                             request_hour_from=9.0, request_hour_to=10.0)
         self.assertEqual((entry.mission_duration, entry.request_unit_hours), ('day', False))
         self.assertEqual(entry.number_of_days, 1.0)
-        self.assertEqual(entry.duration_display, "1 jours")
+        self.assertEqual(entry.duration_display, "1 jour")
         # Le même créneau sur une mission à l'heure : des heures.
         slot = self._entry(self.project_h, '2031-05-07', request_unit_hours=True,
                            request_hour_from=9.0, request_hour_to=10.0)
@@ -202,7 +202,7 @@ class TestHeures(TransactionCase):
         half = self._entry(self.project_d, '2031-05-05', mission_duration='half',
                            request_date_from_period='am', request_date_to_period='am')
         self.assertEqual((half.number_of_days, half.number_of_hours), (0.5, 4.0))
-        self.assertEqual(half.duration_display, "0.5 jours")
+        self.assertEqual(half.duration_display, "0,5 jour")
         self._entry(self.project_d, '2031-05-06')
         # Des heures restent réservées aux missions à l'heure.
         with self.assertRaises(ValidationError):
@@ -261,7 +261,7 @@ class TestHeures(TransactionCase):
         self._report('2031-06-01').action_submit()
         with self.assertRaises(UserError) as caught:
             entry.unlink()
-        self.assertIn("rouvrir", str(caught.exception.args[0]))
+        self.assertIn("brouillon", str(caught.exception.args[0]))
         with self.assertRaises(UserError):
             entry.write({'request_date_from': '2031-06-04', 'request_date_to': '2031-06-04'})
         self.assertTrue(entry.exists())
