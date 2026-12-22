@@ -2,7 +2,7 @@
 # Copyright 2026 T.T.C. SAS
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 import re
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytz
 from markupsafe import Markup
@@ -19,6 +19,18 @@ from .activity_report import INTERNAL, INTERNAL_KEY
 #: Names of the leave type that marks a mission entry (the second one is the former, French, name).
 ACTIVITY_TYPE_NAMES = ('Activity', 'Activité')
 from .work_time import hours_by_day, work_intervals
+
+#: What the employee of a free mission entry changes with elevated rights (Odoo refuses the dates of an
+#: approved entry): what the form lets them type, plain values only. Anything else keeps their own rights.
+MISSION_SELF_EDIT_FIELDS = frozenset({
+    'request_date_from', 'request_date_to', 'request_date_from_period', 'request_date_to_period',
+    'request_hour_from', 'request_hour_to', 'mission_duration', 'mission_half', 'project_id',
+    'holiday_status_id', 'name'})
+
+#: Computed from the dates and the working schedule: an employee does not set them on a mission entry.
+MISSION_COMPUTED_FIELDS = (
+    'resource_calendar_id', 'request_unit_half', 'request_unit_hours', 'date_from', 'date_to',
+    'number_of_days', 'number_of_hours')
 
 #: Context key of a recomputation of the form, set with the token of the module: a client cannot forge it.
 FORM_KEY = 'mission_report_form'
@@ -469,15 +481,40 @@ class HrLeave(models.Model):
         if end > days[-1]:
             vals['request_date_to'] = days[-1]
 
+    def _mission_is_plain_employee(self):
+        return not (self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user'))
+
+    def _mission_recompute_durations(self):
+        """Dates and durations of these entries, computed again from what was entered."""
+        # Approved at once: computing their dates again is not a change of dates for Odoo to refuse.
+        entries = self.filtered(lambda l: l.project_id and l.request_date_from and l.request_date_to).with_context(
+            leave_skip_state_check=True)
+        if not entries:
+            return
+        for name in MISSION_COMPUTED_FIELDS:
+            self.env.add_to_compute(self._fields[name], entries)
+        entries._recompute_recordset(list(MISSION_COMPUTED_FIELDS))
+
     @api.model_create_multi
     def create(self, vals_list):
         activity_type = self._get_default_activity_leave_type()
         Project = self.env['project.project'].sudo()
+        plain = self._mission_is_plain_employee()
+        if plain:
+            # Neither by the values nor by the defaults of the context.
+            dated = all(vals.get('request_date_from') for vals in vals_list)
+            ignored = {'default_%s' % name for name in MISSION_COMPUTED_FIELDS
+                       if dated or name not in ('date_from', 'date_to')}
+            self = self.with_context({key: value for key, value in self.env.context.items() if key not in ignored})
         for vals in vals_list:
             if vals.get('employee_id') and vals.get('request_date_from') and vals.get('request_date_to'):
                 self._mission_trim_dates(vals, self.env['hr.employee'].browse(vals['employee_id']))
             if vals.get('project_id'):
                 self._mission_prepare_duration(vals, Project.browse(vals['project_id']))
+                if plain:
+                    for name in MISSION_COMPUTED_FIELDS:
+                        if vals.get('request_date_from') or name not in ('date_from', 'date_to'):
+                            vals.pop(name, None)
             if vals.get('project_id') and not vals.get('holiday_status_id'):
                 vals['holiday_status_id'] = activity_type.id
             elif 'project_id' not in vals and vals.get('holiday_status_id') and                     not self._is_activity_leave_type(self.env['hr.leave.type'].browse(vals['holiday_status_id'])):
@@ -485,6 +522,8 @@ class HrLeave(models.Model):
                 vals['project_id'] = False
         self._mission_check_entry_has_type(vals_list)
         leaves = super().create(vals_list)
+        if plain:
+            leaves._mission_recompute_durations()
         if self.env.context.get(INTERNAL_KEY) != INTERNAL:
             leaves._mission_check_new_entries()
             leaves._mission_flag_drafts({}, leaves._mission_counted())
@@ -661,7 +700,7 @@ class HrLeave(models.Model):
         if not records or not all(leave.project_id for leave in records):
             return self
         # A mission turned into a time off would be a time off nobody approved: no rights of a manager for that.
-        vals = vals or {}
+        changes, vals = vals, vals or {}
         leave_type = vals.get('holiday_status_id')
         if ('project_id' in vals and not vals['project_id']) or (
                 leave_type and not self._is_activity_leave_type(self.env['hr.leave.type'].browse(leave_type))):
@@ -673,10 +712,34 @@ class HrLeave(models.Model):
         if self.env.su or self.env.user.has_group('hr_holidays.group_hr_holidays_user'):
             return edited
         own = all(leave.employee_id.user_id == self.env.user for leave in records)
-        if own and not {'state', 'employee_id'} & set(vals or ()) \
+        if own and self._mission_may_elevate(records, changes) \
                 and not any(leave._mission_lock_reason() for leave in records):
-            return edited.with_user(SUPERUSER_ID)
+            # Nothing of the context of the client goes along (defaults would apply with these rights).
+            context = {key: self.env.context[key] for key in ('lang', 'tz', 'igd_watch') if key in self.env.context}
+            context.update(allowed_company_ids=self.env.companies.ids, leave_skip_state_check=True)
+            return self.with_user(SUPERUSER_ID).with_context(context)
         return edited
+
+    def _mission_may_elevate(self, records, vals):
+        """Whether this change (``vals`` None: a deletion) of the employee's own entries is one they are
+        given elevated rights for."""
+        if vals is None:
+            return True
+        if not set(vals) <= MISSION_SELF_EDIT_FIELDS \
+                or any(leave.state in ('refuse', 'cancel') for leave in records):
+            return False
+        # Plain values: no relational command, no record to create.
+        if any(value is not None and not isinstance(value, (str, int, float, date)) for value in vals.values()):
+            return False
+        leave_type = vals.get('holiday_status_id')
+        if leave_type and not self._is_activity_leave_type(self.env['hr.leave.type'].browse(leave_type)):
+            return False
+        if 'project_id' in vals and any(leave.project_id.id != vals['project_id'] for leave in records):
+            # Another mission: one of theirs, in their companies.
+            tasks = self.env['project.task'].sudo().search([('user_ids', 'in', self.env.user.id)])
+            if vals['project_id'] not in self._mission_active_company_projects(tasks).ids:
+                return False
+        return True
 
     def action_back_to_approval(self):
         self._mission_check_unlocked()
@@ -729,7 +792,12 @@ class HrLeave(models.Model):
                 vals.get('project_id') or ('project_id' not in vals and all(self.sudo().mapped('project_id')))):
             # The form empties the type when the mission changes: the entry keeps its "Activity" type.
             vals = {key: value for key, value in vals.items() if key != 'holiday_status_id'}
+        recompute = False
         if not self.env.context.get(INTERNAL_KEY) == INTERNAL:
+            if self._mission_is_plain_employee() and (
+                    vals.get('project_id') or ('project_id' not in vals and any(self.sudo().mapped('project_id')))):
+                vals = {key: value for key, value in vals.items() if key not in MISSION_COMPUTED_FIELDS}
+                recompute = 'project_id' in vals
             self = self._mission_prepare_edit(vals)
         # Self-heal records still pointing at a stale/misconfigured Activité type
         # (e.g. created before _get_default_activity_leave_type started avoiding
@@ -749,6 +817,8 @@ class HrLeave(models.Model):
             return self._mission_write(vals)
         before = self._mission_counted()
         result = self._mission_write(vals)
+        if recompute:
+            self._mission_recompute_durations()
         if any(f in vals for f in self.MISSION_LOCK_FIELDS):
             # Moved onto a month whose report is submitted or validated: refused as well.
             for leave in self.filtered(lambda leave: leave.state not in ('refuse', 'cancel')):

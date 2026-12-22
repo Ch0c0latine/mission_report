@@ -202,32 +202,66 @@ class MissionActivityReport(models.Model):
         if days is None:
             days = self._sale_validated_days()
         ids = set(project_ids) if project_ids is not None else set(days)
+        Project = self.env['project.project'].sudo()
         problems = []
         changed = {}
-        for project in self.env['project.project'].sudo().browse(sorted(ids)).exists():
-            lines = self._sale_lines_of(project)
-            delivered = self._sale_line_shares(project, days.get(project.id, []), lines, problems)
-            for line in lines:
-                share = delivered[line]
-                if line.mission_qty_manual:
-                    continue  # corrected by hand: a day offered, a flat fee
-                if float_compare(line.qty_delivered, share, precision_digits=2):
-                    old = line.qty_delivered
-                    try:
-                        with self.env.cr.savepoint():
-                            line.with_context(mission_sync_delivered=True).write({'qty_delivered': share})
-                    except Exception as error:  # noqa: BLE001 - never block a validation
-                        _logger.warning("Could not set the delivered days of %s", line.display_name,
-                                        exc_info=True)
-                        problems.append(('refused', project.id, None, (line.id, str(error))))
-                        continue
-                    if line.product_id.invoice_policy == 'delivery':
-                        drafts = line.invoice_lines.move_id.filtered(
-                            lambda m: m.state == 'draft' and m.move_type == 'out_invoice')
-                        for move in drafts:
-                            changed.setdefault(move, []).append((line, old, share))
+        targets = self.env['sale.order.line'].sudo()
+        lines_of = {}
+        for project in Project.browse(sorted(ids)).exists():
+            lines_of[project.id] = self._sale_lines_of(project)
+            targets |= lines_of[project.id]
+        # A line can carry several missions: it takes the days of all of them, the ones asked for or not.
+        others = set(self._sale_projects_of_lines(targets).ids) & set(days)
+        delivered = defaultdict(float)
+        missions = defaultdict(list)
+        for project in Project.browse(sorted(ids | others)).exists():
+            lines = lines_of[project.id] if project.id in lines_of else self._sale_lines_of(project)
+            shares = self._sale_line_shares(project, days.get(project.id, []), lines,
+                                            problems if project.id in ids else None)
+            for line in lines & targets:
+                delivered[line] += shares[line]
+                missions[line].append(project)
+        for line in targets:
+            share = delivered[line]
+            if line.mission_qty_manual:
+                continue  # corrected by hand: a day offered, a flat fee
+            if float_compare(line.qty_delivered, share, precision_digits=2):
+                old = line.qty_delivered
+                try:
+                    with self.env.cr.savepoint():
+                        line.with_context(mission_sync_delivered=True).write({'qty_delivered': share})
+                except Exception as error:  # noqa: BLE001 - never block a validation
+                    _logger.warning("Could not set the delivered days of %s", line.display_name,
+                                    exc_info=True)
+                    problems.append(('refused', missions[line][0].id, None, (line.id, str(error))))
+                    continue
+                if len(missions[line]) > 1:
+                    self._sale_note_shared(line, missions[line], old, share)
+                if line.product_id.invoice_policy == 'delivery':
+                    drafts = line.invoice_lines.move_id.filtered(
+                        lambda m: m.state == 'draft' and m.move_type == 'out_invoice')
+                    for move in drafts:
+                        changed.setdefault(move, []).append((line, old, share))
         self._sale_flag_drafts(changed)
         self._sale_flag_orders(problems)
+
+    @api.model
+    def _sale_projects_of_lines(self, lines):
+        """The missions that may put days on these lines (the reverse of _sale_lines_of)."""
+        orders = lines.order_id.with_context(active_test=False)
+        if not orders:
+            return self.env['project.project']
+        return orders._mission_projects() | self.env['project.project'].sudo().with_context(
+            active_test=False).search([('sale_line_id', 'in', orders.order_line.ids)])
+
+    @api.model
+    def _sale_note_shared(self, line, projects, old, new):
+        """The quantity of a line that carries several missions changes: said on its order."""
+        format_days = self.env['account.move']._mission_format_days
+        line.order_id.message_post(body=escape(_(
+            "%(line)s, shared by several missions (%(missions)s): delivered %(old)s, now %(new)s",
+            line=line.display_name, missions=", ".join(project.display_name for project in projects),
+            old=format_days(old), new=format_days(new))), message_type='comment', subtype_xmlid='mail.mt_note')
 
     @api.model
     def _sale_flag_drafts(self, changed):

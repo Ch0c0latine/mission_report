@@ -5761,3 +5761,15 @@ msgstr "Validation d'un mois incomplet"
 #: model_terms:ir.ui.view,arch_db:mission_report.activity_report_grid
 msgid "<span>No entry</span>"
 msgstr "<span>Sans saisie</span>"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report.py:0
+msgid "Only a manager can give a report to another employee."
+msgstr "Seul un responsable peut attribuer un compte rendu à un autre salarié."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report_sale.py:0
+msgid "%(line)s, shared by several missions (%(missions)s): delivered %(old)s, now %(new)s"
+msgstr "%(line)s, commune à plusieurs missions (%(missions)s) : livré %(old)s, désormais %(new)s"

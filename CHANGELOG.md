@@ -1,5 +1,13 @@
 # Changelog
 
+## 19.0.2.40.2 - 2026-12-23
+
+- Access rights: a fault is corrected. No migration.
+- An order line shared by several missions takes the validated days of all of them (it held those of one
+  only). At the next synchronisation the delivered quantity of such a line rises to the total, with a note
+  on its order; a quantity corrected by hand is left as it is.
+- An employee no longer gives their activity report to another employee; a manager still does.
+
 ## 19.0.2.40.1 - 2026-12-22
 
 - "New phase" window: the months of the estimate are named in the language of the user (they were always in

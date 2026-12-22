@@ -299,9 +299,13 @@ class MissionActivityReport(models.Model):
         internal = self._is_internal()
         for vals in vals_list:
             if not internal:
-                if vals.get('state', 'draft') != 'draft' or any(
-                        vals.get(name) for name in WORKFLOW_FIELDS if name != 'state'):
+                # With the defaults (context, user defaults): they are stored as the values are.
+                full = self._add_missing_default_values(dict(vals))
+                if full.get('state', 'draft') != 'draft' or any(
+                        full.get(name) for name in WORKFLOW_FIELDS if name != 'state'):
                     raise UserError(_("A report is created as a draft: use the Submit and Validate buttons."))
+                if full.get('date_from'):
+                    vals['date_from'] = full['date_from']
             if vals.get('date_from'):
                 vals['date_from'] = fields.Date.to_date(vals['date_from']).replace(day=1)
         return super().create(vals_list)
@@ -313,6 +317,9 @@ class MissionActivityReport(models.Model):
             raise UserError(_("Use the Submit, Validate and Reset buttons to change the status."))
         if {'employee_id', 'date_from'} & set(vals) and self.filtered(lambda r: r.state != 'draft'):
             raise UserError(_("Reset the report to draft before changing its employee or month."))
+        if 'employee_id' in vals and not self.env.su and any(
+                report.employee_id.id != vals['employee_id'] and not report._can_validate() for report in self):
+            raise AccessError(_("Only a manager can give a report to another employee."))
         return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
