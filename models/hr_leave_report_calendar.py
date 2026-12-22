@@ -13,8 +13,16 @@ class HrLeaveReportCalendar(models.Model):
     # d'accès pour un simple responsable). Le nom du type figure déjà dans le titre de la saisie.
     holiday_status_id = fields.Many2one(groups='base.group_user')
 
+    mission_editable = fields.Boolean(compute='_compute_mission_editable')
     mission_day_start = fields.Float(compute='_compute_mission_day_span')
     mission_day_end = fields.Float(compute='_compute_mission_day_span')
+
+    @api.depends('leave_id')
+    @api.depends_context('uid')
+    def _compute_mission_editable(self):
+        for row in self:
+            leave = self.env['hr.leave'].browse(row.sudo().leave_id.id)
+            row.mission_editable = bool(leave) and leave.mission_editable
 
     @api.depends('employee_id', 'start_datetime')
     def _compute_mission_day_span(self):
@@ -73,6 +81,6 @@ class HrLeaveReportCalendar(models.Model):
         """Supprime une saisie refusée ou annulée, avec les droits de l'utilisateur."""
         self.ensure_one()
         leave = self.env['hr.leave'].browse(self.sudo().leave_id.id)
-        if leave.state not in ('refuse', 'cancel'):
+        if leave.state not in ('refuse', 'cancel') and not leave.mission_editable:
             raise UserError(_("Only a refused or cancelled entry can be deleted."))
         leave.unlink()

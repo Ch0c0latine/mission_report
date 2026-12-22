@@ -3,7 +3,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 {
     'name': 'Mission Activity Reports',
-    'version': '19.0.2.39.0',
+    'version': '19.0.2.40.0',
     'summary': 'Monthly activity report (CRA) by mission: timesheet alternative, days delivered on sales orders, invoice by delivered days, margin and long-distance allowances',
     'description': """
 Mission Activity Reports

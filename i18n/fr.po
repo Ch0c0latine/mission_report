@@ -1478,6 +1478,7 @@ msgstr "Écart avec la commande"
 #. module: mission_report
 #: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_export_view_form
 #: model_terms:ir.ui.view,arch_db:mission_report.mission_public_holiday_wizard_view_form
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_validation_view_form
 msgid "Discard"
 msgstr "Annuler"
 
@@ -5203,6 +5204,7 @@ msgstr "journalier"
 #. odoo-python
 #: code:addons/mission_report/models/billing_unit.py:0
 #: code:addons/mission_report/models/volet.py:0
+#: model_terms:ir.ui.view,arch_db:mission_report.activity_report_grid
 msgid "day"
 msgstr "jour"
 
@@ -5644,3 +5646,118 @@ msgid ""
 "The validated days of the mission changed after this draft was created: "
 "check its quantities."
 msgstr "Les jours validés de la mission ont changé après la création de ce brouillon : vérifiez ses quantités."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report.py:0
+msgid "%(count)s working day(s) of %(month)s are incomplete, without enough mission or time off: %(days)s."
+msgstr "%(count)s jour(s) ouvré(s) de %(month)s incomplets, sans mission ni congé suffisants : %(days)s."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report.py:0
+msgid "%s time off request(s) of the month wait for approval: they are not counted."
+msgstr "%s demande(s) de congé du mois en attente d'approbation : elles ne sont pas comptées."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report.py:0
+msgid "A month validated incomplete is invoiced incomplete."
+msgstr "Un mois validé incomplet est facturé incomplet."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "An approved mission entry cannot become a time off: delete it, then enter the time off."
+msgstr "Une saisie de mission approuvée ne peut pas devenir un congé : supprimez-la, puis saisissez le congé."
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_view_form
+msgid "Ask your manager to enter them."
+msgstr "Demandez à votre responsable de les saisir."
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report__can_reset
+msgid "Can Reset"
+msgstr "Peut remettre en brouillon"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report__can_validate
+msgid "Can Validate"
+msgstr "Peut valider"
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "Choose a mission or a time off type before saving the entry."
+msgstr "Choisissez une mission ou un type de congé avant d'enregistrer la saisie."
+
+#. module: mission_report
+#: model:ir.actions.act_window,name:mission_report.action_mission_igd_wizard
+#: model:ir.ui.menu,name:mission_report.menu_mission_igd
+msgid "Generate the travel allowances (IGD)"
+msgstr "Générer les indemnités de grand déplacement (IGD)"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report_validation__message
+msgid "Message"
+msgstr "Message"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_hr_leave__mission_can_choose_employee
+msgid "Mission Can Choose Employee"
+msgstr "Peut choisir le salarié"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_hr_leave__mission_editable
+#: model:ir.model.fields,field_description:mission_report.field_hr_leave_report_calendar__mission_editable
+msgid "Mission Editable"
+msgstr "Saisie modifiable"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_hr_leave__mission_locked_message
+msgid "Mission Locked Message"
+msgstr "Motif du verrouillage"
+
+#. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_hr_leave__mission_no_leave_right
+msgid "Mission No Leave Right"
+msgstr "Aucun droit à congé"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_view_form_inherit_mission_report
+msgid "No mission: ask your manager to assign you a task of the project."
+msgstr "Aucune mission : demandez à votre responsable de vous affecter une tâche du projet."
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.hr_leave_view_form_inherit_mission_report
+msgid "No time off type is chosen: you have no days left on an allocation for these dates. Choose the\n                    type yourself (sick leave, unpaid leave...) or ask your manager for an allocation."
+msgstr "Aucun type de congé n'est choisi : il ne vous reste aucun jour sur une allocation pour ces dates. Choisissez vous-même le type (maladie, sans solde…) ou demandez une allocation à votre responsable."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/hr_leave.py:0
+msgid "Put your report back to draft first (\"Back to draft\" on the report)."
+msgstr "Remettez d'abord votre compte rendu en brouillon (« Remettre en brouillon » sur le compte rendu)."
+
+#. module: mission_report
+#. odoo-python
+#: code:addons/mission_report/models/activity_report.py:0
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_validation_view_form
+msgid "Validate an incomplete month"
+msgstr "Valider un mois incomplet"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_validation_view_form
+msgid "Validate anyway"
+msgstr "Valider quand même"
+
+#. module: mission_report
+#: model:ir.model,name:mission_report.model_mission_activity_report_validation
+msgid "Validation of an incomplete month"
+msgstr "Validation d'un mois incomplet"
+
+#. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.activity_report_grid
+msgid "<span>No entry</span>"
+msgstr "<span>Sans saisie</span>"

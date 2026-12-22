@@ -70,14 +70,44 @@ class MissionActivityReport(models.Model):
         if kind:
             self.sudo().activity_ids.filtered(lambda a: a.activity_type_id == kind).unlink()
 
+    def _approver(self):
+        self.ensure_one()
+        employee = self.employee_id.sudo()
+        return employee.leave_manager_id or employee.parent_id.user_id
+
+    def _ask_validation(self):
+        """One activity for the manager, without an e-mail; the daily reminder finds it and adds nothing."""
+        for report in self:
+            approver = report._approver()
+            if approver:
+                translated = report.with_context(lang=approver.lang or self.env.lang, mail_activity_quick_update=True)
+                translated._remind(approver, translated.env._(
+                    "Validate the activity report of %(employee)s (%(month)s)",
+                    employee=report.employee_id.name, month=translated.month_label),
+                    deadline=fields.Date.context_today(report))
+
+    def _close_validation(self):
+        """The manager answered (validated or sent back): their activity is done."""
+        if self._reminder_type():
+            self.sudo().activity_feedback(['mission_report.mail_activity_type_report'])
+
     def action_submit(self):
         result = super().action_submit()
         self._reminder_clear()
+        self._ask_validation()
         return result
 
     def action_validate(self):
         result = super().action_validate()
-        self._reminder_clear()
+        self._close_validation()
+        return result
+
+    def action_reset_to_draft(self):
+        submitted = self.filtered(lambda report: report.state != 'draft')
+        refused = submitted.filtered(lambda report: not report._can_take_back())
+        result = super().action_reset_to_draft()
+        refused._close_validation()
+        (submitted - refused)._reminder_clear()
         return result
 
     @api.model

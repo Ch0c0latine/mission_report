@@ -1,3 +1,9 @@
+// The window of an entry has its buttons in its footer; the full page of a time off keeps the header
+// ("Approve", "Refuse").
+.modal .o_hr_leave_form .o_form_statusbar {
+    display: none !important;
+}
+
 // Hide "Nouveaux congés de groupe" button in Time Off views control panel
 .o_time_off_calendar_hr_leave_view,
 .o_time_off_calendar {
