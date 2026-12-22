@@ -10,6 +10,21 @@
 <section class="oe_container">
     <div class="oe_row oe_spaced">
         <div class="oe_span12">
+            <div style="border:2px solid #875A7B; border-radius:8px; padding:16px; text-align:center;">
+                <p style="margin:0; font-size:18px; font-weight:bold; color:#875A7B;">Free &middot; LGPL-3 &middot; Self-hosted Odoo or Odoo.sh</p>
+                <p style="margin:6px 0 0 0;">Not available on Odoo Online.</p>
+            </div>
+            <div lang="fr" style="margin-top:16px; padding:16px; border-radius:8px; background:#f5f0f4; color:#333;">
+                <h4 style="margin:0 0 8px 0; color:#875A7B;">En français</h4>
+                <p style="margin:0;">Compte rendu d'activité (CRA) mensuel par mission, pour les consultants et les sociétés de services : saisie des journées ou des heures, validation du mois, journées reportées en quantité livrée sur la commande, puis facturation. Interface en français et en anglais. Module gratuit (LGPL-3), pour un Odoo hébergé par vos soins ou sur Odoo.sh, pas pour Odoo Online.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
             <p class="text-center">For consulting and service companies that bill by the day or by the hour. People enter
                 their days on a mission in the Time Off calendar, a monthly activity report gathers them, the manager
                 validates it, and the validated days become the delivered quantity of the sales order line of the
@@ -22,6 +37,7 @@
     <div class="oe_row oe_spaced">
         <div class="oe_span12">
             <h3 class="text-center">How it works</h3>
+            <div class="text-center mt16 mb16"><img src="steps_screenshot.png" alt="Three steps: log days, validate the month, invoice them" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
             <div class="row">
                 <div class="col-md-3 text-center">
                     <h4>1. Enter</h4>
@@ -105,17 +121,40 @@
             <div class="text-center mt16 mb16"><img src="screenshot_delivered.png" alt="Sales order line with the delivered days of the validated report" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
             <h4 class="text-center mt32">5. The service description, printed on the quote</h4>
             <div class="text-center mt16 mb16"><img src="screenshot_service_tab.png" alt="Service tab of a sales order" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <h4 class="text-center mt32">6. A new phase in one click</h4>
-            <div class="text-center mt16 mb16"><img src="screenshot_phase_dialog.png" alt="New phase dialog with one day line per month" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <h4 class="text-center mt32">7. The month concerned, on the invoice</h4>
+            <h4 class="text-center mt32">6. The month concerned, on the invoice</h4>
             <div class="text-center mt16 mb16"><img src="screenshot_invoice.png" alt="Draft invoice with the month concerned" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <h4 class="text-center mt32">8. Long-distance allowances, generated and explained</h4>
+            <h4 class="text-center mt32">7. Long-distance allowances, generated and explained</h4>
             <div class="text-center mt16 mb16"><img src="screenshot_igd_result.png" alt="Result of the generation of the long-distance allowances of a month" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <h4 class="text-center mt32">9. Margin calculation before the order</h4>
+            <h4 class="text-center mt32">8. Margin calculation before the order</h4>
             <div class="text-center mt16 mb16"><img src="screenshot_margin.png" alt="Margin calculation sheet of a mission" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <h4 class="text-center mt32">10. Presence badge</h4>
+            <h4 class="text-center mt32">9. Presence badge</h4>
             <div class="text-center mt16 mb16"><img src="screenshot_badge.png" alt="Employees kanban with the mission presence badge" style="max-width:100%; border-radius:6px; border:1px solid #ddd"/></div>
-            <p class="text-center text-muted">Screenshots use fictitious data. Some menu names appear in French in the English interface.</p>
+            <p class="text-center text-muted">Screenshots use fictitious data.</p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h3 class="text-center" style="text-align:center;">Install in three steps</h3>
+            <div style="display:flex; flex-wrap:wrap; margin:0 -8px;">
+                <div style="flex:1 1 220px; margin:8px; padding:16px; border:1px solid #ddd; border-radius:8px; background:#fff; text-align:left; min-width:0;">
+                    <div style="font-size:28px; font-weight:bold; color:#875A7B;">1</div>
+                    <h4 style="margin:4px 0 8px 0; color:#333;">Install the package</h4>
+                    <p style="margin:0; color:#333; overflow-wrap:anywhere;">In the Python environment of Odoo, if not already there: <code style="white-space:normal;">pip install openpyxl</code>. On Odoo.sh, add <code style="white-space:normal;">openpyxl</code> to the <code style="white-space:normal;">requirements.txt</code> of your repository.</p>
+                </div>
+                <div style="flex:1 1 220px; margin:8px; padding:16px; border:1px solid #ddd; border-radius:8px; background:#fff; text-align:left; min-width:0;">
+                    <div style="font-size:28px; font-weight:bold; color:#875A7B;">2</div>
+                    <h4 style="margin:4px 0 8px 0; color:#333;">Add the module</h4>
+                    <p style="margin:0; color:#333; overflow-wrap:anywhere;">Put the <code style="white-space:normal;">mission_report</code> folder in your addons path and restart Odoo. In developer mode, open Apps and click <i>Update Apps List</i>.</p>
+                </div>
+                <div style="flex:1 1 220px; margin:8px; padding:16px; border:1px solid #ddd; border-radius:8px; background:#fff; text-align:left; min-width:0;">
+                    <div style="font-size:28px; font-weight:bold; color:#875A7B;">3</div>
+                    <h4 style="margin:4px 0 8px 0; color:#333;">Install it</h4>
+                    <p style="margin:0; color:#333; overflow-wrap:anywhere;">Install <i>Mission Activity Reports</i> from Apps: Time Off, Project, Sales and Expenses come with it. To invoice, the company also needs a chart of accounts (Invoicing settings).</p>
+                </div>
+            </div>
         </div>
     </div>
 </section>

@@ -4,7 +4,7 @@
 {
     'name': 'Mission Activity Reports',
     'version': '19.0.2.40.0',
-    'summary': 'Monthly activity report (CRA) by mission: timesheet alternative, days delivered on sales orders, invoice by delivered days, margin and long-distance allowances',
+    'summary': "Monthly activity report (CRA, compte rendu d'activité) for consultants: a timesheet alternative, by day or hour. Invoice the days delivered on sales orders.",
     'description': """
 Mission Activity Reports
 ========================
@@ -15,8 +15,12 @@ Also: PDF and Excel reports, phases of a mission, long-distance allowances, miss
 Requires the Python package openpyxl. Works with the sibling module expense_scan (optional).
     """,
     'category': 'Human Resources',
-    'images': ['static/description/main_screenshot.png'],
+    'images': [
+        'static/description/steps_screenshot.png',
+        'static/description/main_screenshot.png',
+    ],
     'author': 'T.T.C. SAS',
+    'support': 'ttc@green-engine.eu',
     'website': 'https://github.com/Ch0c0latine/mission_report',
     'license': 'LGPL-3',
     'external_dependencies': {'python': ['openpyxl']},
