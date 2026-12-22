@@ -206,12 +206,12 @@ class HrLeave(models.Model):
                 stop = min(last, tz.localize(datetime.combine(day + timedelta(days=1), time.min)))
                 hours = (stop - start).total_seconds() / 3600
                 if hours > 0:
-                    result[day] = round(hours, 2)
+                    result[day] = round(hours, 4)
                 day += timedelta(days=1)
             return result
         if self.mission_duration == 'hours' and self.request_date_from == self.request_date_to:
             # Un seul jour : les heures calculées par Odoo, celles qu'affiche la saisie.
-            return {self.request_date_from: round(self.number_of_hours, 2)} if self.number_of_hours else {}
+            return {self.request_date_from: round(self.number_of_hours, 4)} if self.number_of_hours else {}
         tz = pytz.timezone(employee.tz or self.tz or 'UTC')
         work, tz = work_intervals(self.env, employee, self.request_date_from, self.request_date_to,
                                   calendar=self.resource_calendar_id, tz=tz)
@@ -226,7 +226,7 @@ class HrLeave(models.Model):
             # Une demi-journée de mission vaut pour chaque jour de la plage : trois jours en
             # demi-journée du matin font trois matinées.
             result = {day: hours / 2 for day, hours in result.items()}
-        return {day: round(hours, 2) for day, hours in result.items() if hours}
+        return {day: round(hours, 4) for day, hours in result.items() if hours}
 
     @api.model
     def _mission_active_company_projects(self, tasks):
@@ -703,12 +703,31 @@ class HrLeave(models.Model):
                 and not (self.mission_half_allowed and self.mission_duration == 'half'):
             self.mission_duration = 'day'
 
-    @api.constrains('project_id', 'mission_duration')
+    def _mission_days_refusing_duration(self):
+        """The days of the entry whose order does not accept its duration (half day or hours): each day of
+        the range is read with its own order, not only the first one."""
+        self.ensure_one()
+        project = self.project_id.sudo()
+        start = self.request_date_from
+        if not start:
+            return [] if self.mission_hourly or (
+                self.mission_duration == 'half' and self.mission_half_allowed) else [False]
+        end = max(self.request_date_to or start, start)
+        refused = []
+        for offset in range((end - start).days + 1):
+            day = start + timedelta(days=offset)
+            if project._mission_billing_unit_on(day) == 'hour':
+                continue
+            if self.mission_duration == 'half' and project._mission_half_days_on(day):
+                continue
+            refused.append(day)
+        return refused
+
+    @api.constrains('project_id', 'mission_duration', 'request_date_from', 'request_date_to')
     def _check_mission_duration(self):
         for record in self:
-            if not record.project_id or record.mission_duration == 'day' or record.mission_hourly:
-                continue
-            if record.mission_duration == 'half' and record.mission_half_allowed:
+            if not record.project_id or record.mission_duration == 'day' \
+                    or not record._mission_days_refusing_duration():
                 continue
             raise ValidationError(_(
                 "The mission %s is billed per day: an entry counts whole days. Half days need the "
