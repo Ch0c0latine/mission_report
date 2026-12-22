@@ -39,6 +39,39 @@ WORKFLOW_FIELDS = ('state', 'snapshot', 'submit_date', 'submitted_by_id',
                    'validate_date', 'validated_by_id')
 
 
+class MissionActivityReportValidation(models.TransientModel):
+    _name = 'mission.activity.report.validation'
+    _description = "Validation of an incomplete month"
+
+    report_id = fields.Many2one('mission.activity.report', required=True, ondelete='cascade')
+    message = fields.Text(compute='_compute_message')
+
+    @api.depends('report_id')
+    def _compute_message(self):
+        for wizard in self:
+            report = wizard.report_id
+            if not report:
+                wizard.message = False
+                continue
+            days = report._missing_day_labels()
+            lines = [_("%(count)s working day(s) of %(month)s are incomplete, without enough mission or time off: "
+                       "%(days)s.", count=len(days), month=report.month_label, days=", ".join(days))]
+            pending = self.env['hr.leave'].sudo().search_count([
+                ('employee_id', '=', report.employee_id.id), ('project_id', '=', False),
+                ('state', 'in', ('confirm', 'validate1')),
+                ('request_date_from', '<=', report.date_to), ('request_date_to', '>=', report.date_from)])
+            if pending:
+                lines.append(_("%s time off request(s) of the month wait for approval: they are not counted.",
+                               pending))
+            lines.append(_("A month validated incomplete is invoiced incomplete."))
+            wizard.message = "\n".join(lines)
+
+    def action_confirm(self):
+        self.ensure_one()
+        self.report_id.action_validate()
+        return {'type': 'ir.actions.act_window_close'}
+
+
 class MissionActivityReportNote(models.Model):
     _name = 'mission.activity.report.note'
     _description = "Information carried on a day of a report"
@@ -74,7 +107,7 @@ class MissionActivityReport(models.Model):
     company_id = fields.Many2one(related='employee_id.company_id', store=True)
     date_from = fields.Date(
         string="Month", required=True, index=True,
-        default=lambda self: fields.Date.context_today(self).replace(day=1),
+        default=lambda self: self._default_month(),
         help="Any day of the month: the report covers the whole month.")
     date_to = fields.Date(compute='_compute_date_to', store=True)
     # Month and year chosen from lists rather than a day in a calendar.
@@ -110,6 +143,8 @@ class MissionActivityReport(models.Model):
     # pour une mission à l'heure (ses heures ne se comparent pas aux jours).
     missing_days = fields.Float(string="Days without entry", compute='_compute_totals')
     preview_html = fields.Html(compute='_compute_preview_html', sanitize=False)
+    can_validate = fields.Boolean(compute='_compute_user_rights')
+    can_reset = fields.Boolean(compute='_compute_user_rights')
     note_ids = fields.One2many(
         'mission.activity.report.note', 'report_id', string="Information per day",
         help="Free text carried on a day of the month, shown under the table, day by day.")
@@ -120,6 +155,40 @@ class MissionActivityReport(models.Model):
         'UNIQUE(employee_id, date_from)',
         "An employee has a single activity report per month.",
     )
+
+    @api.model
+    def _next_free_month(self, employee, month):
+        """The first month from ``month`` on without a report of the employee."""
+        if employee:
+            taken = set(self.sudo().search(
+                [('employee_id', '=', employee.id), ('date_from', '>=', month)]).mapped('date_from'))
+            while month in taken:
+                month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+        return month
+
+    @api.model
+    def _default_month(self):
+        employee = self.env['hr.employee'].browse(
+            self.env.context.get('default_employee_id') or self.env.user.employee_id.id)
+        return self._next_free_month(employee, fields.Date.context_today(self).replace(day=1))
+
+    @api.onchange('employee_id')
+    def _onchange_employee_id_month(self):
+        if not self._origin and self.employee_id and self.date_from:
+            self.date_from = self._next_free_month(self.employee_id, self.date_from.replace(day=1))
+
+    @api.depends('employee_id', 'state')
+    @api.depends_context('uid')
+    def _compute_user_rights(self):
+        for report in self:
+            manager = bool(report.employee_id) and report._can_validate()
+            report.can_validate = manager
+            report.can_reset = manager or report._can_take_back()
+
+    def _can_take_back(self):
+        """An employee takes their own submitted report back to correct it; not a validated one."""
+        self.ensure_one()
+        return self.state == 'submitted' and self.employee_id.sudo().user_id == self.env.user
 
     @api.model
     def _selection_report_month(self):
@@ -295,12 +364,43 @@ class MissionActivityReport(models.Model):
             })
         return True
 
+    def _missing_day_labels(self):
+        """The days counted in "Days without entry", as "3" or "3 (0.5)" for a part of a day."""
+        self.ensure_one()
+        data = self._get_report_data()
+        hours = data.get('mission_hour_totals') or []
+        labels = []
+        for index, value in enumerate(data.get('totals') or []):
+            day = data['days'][index]
+            if value is None or day['holiday'] or day['weekend'] or (index < len(hours) and hours[index]):
+                continue
+            missing = round(1.0 - value, 2)
+            if missing > 0:
+                labels.append(str(day['day']) if missing >= 1
+                              else "%s (%s)" % (day['day'], self._format_days(missing)))
+        return labels
+
+    def action_validate_checked(self):
+        """Button "Validate": one confirmation that names the days without entry, none when there are none."""
+        self.ensure_one()
+        if self.state != 'submitted' or not self._can_validate() or not self._missing_day_labels():
+            return self.action_validate()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _("Validate an incomplete month"),
+            'res_model': 'mission.activity.report.validation',
+            'view_mode': 'form',
+            'views': [(False, 'form')],
+            'target': 'new',
+            'context': {'default_report_id': self.id},
+        }
+
     def action_reset_to_draft(self):
         """Back to draft: a refused submission, or a validated report to redo."""
         for report in self:
             if report.state == 'draft':
                 continue
-            if not report._can_validate():
+            if not (report._can_validate() or report._can_take_back()):
                 raise AccessError(_("You are not allowed to reset the report of %s.",
                                     report.employee_id.name))
             report._workflow_write({
@@ -558,7 +658,10 @@ class MissionActivityReport(models.Model):
         data['month_label'] = babel_format_date(month, 'MMMM yyyy', locale=locale)
         weekday_labels = [babel_format_date(date(2024, 1, 1) + timedelta(days=index), 'EEEEE', locale=locale)
                           for index in range(7)]
-        data['days'] = [dict(day, weekday_label=weekday_labels[day['weekday']]) for day in data['days']]
+        data['days'] = [dict(
+            day, weekday_label=weekday_labels[day['weekday']],
+            weekday_name=babel_format_date(fields.Date.to_date(day['date']), 'EEE', locale=locale))
+            for day in data['days']]
         weeks = []
         for day in data['days']:
             if weeks and weeks[-1]['week'] == day['week']:

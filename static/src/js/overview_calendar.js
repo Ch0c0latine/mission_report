@@ -61,6 +61,10 @@ async function fetchHolidays(orm, model) {
 patch(TimeOffCalendarController.prototype, {
     setup() {
         super.setup(...arguments);
+        // Below 1024 px the side panel takes too much of the month: folded, unless the person opened it.
+        if (window.innerWidth < 1024 && browser.sessionStorage.getItem("calendar.showSideBar") === null) {
+            this.state.showSideBar = false;
+        }
         // Le numéro d'une semaine ouvre la semaine, le numéro d'un jour ouvre le jour. Le clic
         // est capté avant FullCalendar, dont la sélection d'une case créerait une saisie.
         this.onNumberEvent = (ev) => this.goFromNumber(ev);

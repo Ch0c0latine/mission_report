@@ -18,7 +18,19 @@
                  n'enregistre pas instantanément au clic (ce qui entrait en course avec la mise à
                  jour de Mission/Congé et déclenchait l'erreur de validation). -->
             <xpath expr="//div[@name='title']" position="before">
-                <field name="entry_type" widget="radio" options="{'horizontal': true}" nolabel="1" class="mb-2"/>
+                <field name="entry_type" widget="radio" options="{'horizontal': true}" nolabel="1" class="mb-2"
+                       readonly="id and state != 'confirm'"/>
+                <field name="mission_editable" invisible="1"/>
+                <field name="mission_can_choose_employee" invisible="1"/>
+                <field name="mission_no_leave_right" invisible="1"/>
+                <div class="alert alert-info" role="alert" invisible="not mission_locked_message">
+                    <field name="mission_locked_message"/>
+                </div>
+                <div class="alert alert-warning" role="alert"
+                     invisible="entry_type != 'leave' or not mission_no_leave_right">
+                    No time off type is chosen: you have no days left on an allocation for these dates. Choose the
+                    type yourself (sick leave, unpaid leave...) or ask your manager for an allocation.
+                </div>
             </xpath>
 
             <!-- Mission (+ Client dérivé), visible seulement en mode Mission. Limitée aux projets
@@ -26,8 +38,14 @@
             <xpath expr="//field[@name='holiday_status_id']" position="before">
                 <field name="employee_id" position="move"/>
                 <field name="available_project_ids" invisible="1"/>
-                <field name="project_id" string="Mission" invisible="entry_type != 'mission'"
+                <field name="project_id" string="Mission"
+                       invisible="entry_type != 'mission' or (not available_project_ids and not project_id)"
+                       readonly="id and state != 'confirm' and not mission_editable"
                        domain="[('id', 'in', available_project_ids)]"/>
+                <div class="alert alert-warning" role="alert" colspan="2"
+                     invisible="entry_type != 'mission' or available_project_ids or project_id">
+                    No mission: ask your manager to assign you a task of the project.
+                </div>
                 <field name="partner_id" string="Client" invisible="entry_type != 'mission' or not project_id"/>
                 <!-- Mission facturée à l'heure : la durée de la saisie, en heures. Journée entière par
                      défaut ; la demi-journée et les heures font paraître les champs d'Odoo
@@ -35,11 +53,11 @@
                 <field name="mission_hourly" invisible="1"/>
                 <field name="mission_duration" widget="radio" options="{'horizontal': true}"
                        invisible="entry_type != 'mission' or not mission_hourly"
-                       readonly="state not in ('confirm', False)"/>
+                       readonly="state not in ('confirm', False) and not mission_editable"/>
                 <field name="mission_half_allowed" invisible="1"/>
                 <field name="mission_half" widget="boolean_toggle" options="{'autosave': False}"
                        invisible="entry_type != 'mission' or not mission_half_allowed"
-                       readonly="state not in ('confirm', False)"/>
+                       readonly="state not in ('confirm', False) and not mission_editable"/>
                 <div class="text-muted small" colspan="2"
                      invisible="entry_type != 'mission' or mission_hourly or mission_half_allowed or not project_id">
                     Mission billed per day: an entry counts whole days. Half days are allowed by the order of the
@@ -55,13 +73,7 @@
 
             <!-- Employé : rendu visible, juste sous la bascule Mission / Congé -->
             <xpath expr="//field[@name='employee_id']" position="attributes">
-                <attribute name="invisible">0</attribute>
-            </xpath>
-
-            <!-- Masque l'en-tête (statut d'approbation, Valider/Refuser) : hors sujet pour ce formulaire
-                 de saisie simple, et source de confusion avec notre propre pied de page. -->
-            <xpath expr="//header" position="attributes">
-                <attribute name="invisible">1</attribute>
+                <attribute name="invisible">not mission_can_choose_employee</attribute>
             </xpath>
 
             <!-- Masque le panneau de résumé/statistiques (colonne de droite) : sans intérêt ici,
@@ -93,9 +105,58 @@
                        invisible="not request_unit_half or entry_type == 'mission' or request_date_from == request_date_to"/>
             </xpath>
 
+            <!-- A free mission entry is modified although approved (see mission_editable). -->
+            <xpath expr="//div[@id='full_date']/field[@name='request_date_from']" position="attributes">
+                <attribute name="readonly">state != 'confirm' and not mission_editable</attribute>
+            </xpath>
+
+            <xpath expr="//field[@name='request_date_from_period']" position="attributes">
+                <attribute name="readonly">state != 'confirm' and not mission_editable</attribute>
+            </xpath>
+
+            <xpath expr="//field[@name='request_date_to_period']" position="attributes">
+                <attribute name="readonly">state != 'confirm' and not mission_editable</attribute>
+            </xpath>
+
+            <xpath expr="//field[@name='request_hour_from']" position="attributes">
+                <attribute name="readonly">state == 'validate' and not mission_editable</attribute>
+            </xpath>
+
+            <xpath expr="//field[@name='request_hour_to']" position="attributes">
+                <attribute name="readonly">state == 'validate' and not mission_editable</attribute>
+            </xpath>
+
+            <xpath expr="//group[@name='col_left']/field[@name='name']" position="attributes">
+                <attribute name="readonly">state != 'confirm' and not mission_editable</attribute>
+            </xpath>
+
             <!-- Pas de <footer> ici : on laisse le pied de page natif d'hr_holidays (dont le bouton
                  Supprimer fonctionne, contrairement à celui qu'on avait reconstruit). Ses libellés
                  sont renommés via i18n/fr.po. -->
+        </field>
+    </record>
+
+    <!-- Les fenêtres du tableau de bord ajoutent un second champ "Employé" : le nôtre suffit. -->
+    <record id="hr_leave_view_form_dashboard_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.form.dashboard.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_form_dashboard"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@widget='many2one_avatar_employee']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Same duplicate on the form of a time off to approve. -->
+    <record id="hr_leave_view_form_manager_inherit_mission_report" model="ir.ui.view">
+        <field name="name">hr.leave.view.form.manager.inherit.mission.report</field>
+        <field name="model">hr.leave</field>
+        <field name="inherit_id" ref="hr_holidays.hr_leave_view_form_manager"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@widget='many2one_avatar_employee']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
         </field>
     </record>
 

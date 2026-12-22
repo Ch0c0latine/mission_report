@@ -36,7 +36,16 @@ patch(TimeOffDialogFormController.prototype, {
         return super.canRefuse && !this.isMissionEdit;
     },
 
+    // An approved mission entry that no report nor invoice holds (mission_editable, server side).
+    get isFreeMission() {
+        const record = this.record;
+        return !record.isNew && Boolean(record.data.mission_editable) && record.data.state !== "confirm";
+    },
+
     get canSave() {
+        if (this.isFreeMission) {
+            return this.hasNoWarning;
+        }
         if (!this.isMissionEdit) {
             return super.canSave;
         }
@@ -50,11 +59,27 @@ patch(TimeOffDialogFormController.prototype, {
         );
     },
 
+    get canCancel() {
+        return super.canCancel && !this.record.data.mission_editable;
+    },
+
     get canDelete() {
+        if (!this.record.isNew && this.record.data.mission_editable) {
+            return true;
+        }
         if (!this.isMissionEdit) {
             return super.canDelete;
         }
         return !this.record.isNew && DELETABLE.includes(this.record.data.state);
+    },
+
+    deleteRecord() {
+        if (this.isMissionEdit || !this.record.data.mission_editable) {
+            return super.deleteRecord(...arguments);
+        }
+        // Deleted, not cancelled, although approved.
+        this.props.onRecordDeleted({ resId: this.record.resId, data: { can_cancel: false } });
+        this.props.onCancelLeave();
     },
 
     // Ici « Annuler la saisie » n'est que l'assistant d'annulation ; la suppression, elle,

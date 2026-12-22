@@ -38,13 +38,13 @@
     </record>
 
     <record id="action_mission_igd_wizard" model="ir.actions.act_window">
-        <field name="name">Generate the IGD</field>
+        <field name="name">Generate the travel allowances (IGD)</field>
         <field name="res_model">mission.igd.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
 
-    <menuitem id="menu_mission_igd" name="Generate the IGD"
+    <menuitem id="menu_mission_igd" name="Generate the travel allowances (IGD)"
               parent="hr_expense.menu_hr_expense_my_expenses"
               action="action_mission_igd_wizard" sequence="12"/>
 
