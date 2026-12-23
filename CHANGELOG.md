@@ -9,6 +9,7 @@
 - An employee no longer gives their activity report to another employee; a manager still does.
 - Access rights: further faults are corrected. Quota adjustments are read by administrators only.
 - Two missions with a line and a service each on one order: each line keeps the days of its mission.
+- Margin sheets and Excel report templates stay in their companies.
 
 ## 19.0.2.40.1 - 2026-12-22
 

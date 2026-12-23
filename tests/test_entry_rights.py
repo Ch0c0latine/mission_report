@@ -224,3 +224,31 @@ class TestEntryRights(TransactionCase):
             entry.with_context(leave_fast_create=True).write({'state': 'validate'})
             self.env.flush_all()
         self.assertEqual(entry.sudo().state, 'confirm')
+
+    def test_sheets_and_templates_stay_in_their_companies(self):
+        first = self.env.company
+        second = self.env['res.company'].create({'name': 'Rights second company'})
+        both = new_test_user(self.env, 'rights_both_mission_report',
+                             groups='base.group_user,sales_team.group_sale_manager,hr_holidays.group_hr_holidays_manager',
+                             company_id=first.id, company_ids=[Command.set((first | second).ids)])
+        Template = self.env['mission.activity.report.template']
+        Margin = self.env['mission.margin']
+        templates = Template.create([
+            {'name': 'Rights %s' % name, 'kind': 'internal', 'company_id': company}
+            for name, company in (('first', first.id), ('second', second.id), ('shared', False))])
+        sheets = Margin.create([{'company_id': first.id}, {'company_id': second.id}])
+        for companies, seen_templates, seen_sheets in (
+                (first | second, templates, sheets),
+                (first, templates[0] | templates[2], sheets[0])):
+            context = {'allowed_company_ids': companies.ids}
+            self.env.invalidate_all()
+            self.assertEqual(Template.with_user(both).with_context(context).search(
+                [('id', 'in', templates.ids)]), seen_templates.sorted(lambda t: (t.sequence, t.id)))
+            found = Margin.with_user(both).with_context(context).search([('id', 'in', sheets.ids)])
+            self.assertEqual(sorted(found.ids), sorted(seen_sheets.ids))
+        for child in ('month_ids', 'igd_line_ids'):
+            lines = sheets[1].sudo()[child]
+            if lines:
+                with self.assertRaises(AccessError):
+                    lines[:1].with_user(both).with_context(allowed_company_ids=first.ids).read(['margin_id'])
+                    lines[:1].with_user(both).with_context(allowed_company_ids=first.ids).check_access('read')

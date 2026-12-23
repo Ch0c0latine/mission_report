@@ -55,4 +55,35 @@
         <field name="groups" eval="[(4, ref('sales_team.group_sale_manager')), (4, ref('project.group_project_manager')), (4, ref('hr.group_hr_manager'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
     </record>
+    <!-- The sheets and the Excel templates stay in their companies. -->
+    <record id="mission_margin_rule_company" model="ir.rule">
+        <field name="name">Margin calculation: allowed companies</field>
+        <field name="model_id" ref="model_mission_margin"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="mission_margin_month_rule_company" model="ir.rule">
+        <field name="name">Margin calculation, month: allowed companies</field>
+        <field name="model_id" ref="model_mission_margin_month"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('margin_id.company_id', '=', False), ('margin_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="mission_margin_igd_rule_company" model="ir.rule">
+        <field name="name">Margin calculation, IGD line: allowed companies</field>
+        <field name="model_id" ref="model_mission_margin_igd"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('margin_id.company_id', '=', False), ('margin_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="mission_activity_report_template_rule_company" model="ir.rule">
+        <field name="name">Excel report template: allowed companies</field>
+        <field name="model_id" ref="model_mission_activity_report_template"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="mission_activity_report_template_cell_rule_company" model="ir.rule">
+        <field name="name">Excel report template cell: allowed companies</field>
+        <field name="model_id" ref="model_mission_activity_report_template_cell"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>
