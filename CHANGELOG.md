@@ -2,6 +2,7 @@
 
 ## 20.0.2.40.4 - 2026-12-23
 
+- Uninstalling leaves no menu of the module under Time Off.
 - Uninstalling the module gives the Time Off application back its menus and screens. The entries and their
   type stay; the module can be installed again with them.
 - The list of sales orders keeps Odoo's delivery date column, hidden, so that the other sales lists open.

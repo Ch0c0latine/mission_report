@@ -66,6 +66,7 @@ def remove_project_tabs(env):
 def restore_time_off(env):
     """Write the records of Time Off again, from its own data files, with their translations."""
     root = etree.Element('odoo')
+    found = set()
     for path in get_manifest(NATIVE_MODULE).get('data', []):
         if not path.endswith('.xml'):
             continue
@@ -74,6 +75,7 @@ def restore_time_off(env):
         for element in document.iter('record', 'menuitem'):
             if element.get('id', '').removeprefix(NATIVE_MODULE + '.') not in NATIVE_RECORDS:
                 continue
+            found.add(element.get('id').removeprefix(NATIVE_MODULE + '.'))
             element = deepcopy(element)
             # A menu written under another one in the file keeps that parent.
             if element.tag == 'menuitem':
@@ -81,10 +83,19 @@ def restore_time_off(env):
                     element.remove(child)
             root.append(element)
     xml_import(env, NATIVE_MODULE, {}, 'init').parse(root)
+    remove_added_menus(env, NATIVE_RECORDS - found)
     for name in NATIVE_VIEWS:
         env.ref('%s.%s' % (NATIVE_MODULE, name)).priority = DEFAULT_PRIORITY
     env.flush_all()
     env['ir.module.module'].search([('name', '=', NATIVE_MODULE)])._update_translations(overwrite=True)
+
+
+def remove_added_menus(env, names):
+    """A menu that this version of Time Off no longer writes was created by the module."""
+    for name in names:
+        record = env.ref('%s.%s' % (NATIVE_MODULE, name), raise_if_not_found=False)
+        if record and record._name == 'ir.ui.menu':
+            record.unlink()
 
 
 def keep_entry_type(env):
