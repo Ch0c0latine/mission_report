@@ -17,3 +17,4 @@ from . import test_margin
 from . import test_translations
 from . import test_anomalies
 from . import test_ergonomics
+from . import test_entry_rights
