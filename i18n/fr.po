@@ -2818,11 +2818,6 @@ msgid "Month grid"
 msgstr "Grille du mois"
 
 #. module: mission_report
-#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report__month_label
-msgid "Month in letters"
-msgstr "Mois en lettres"
-
-#. module: mission_report
 #: model:ir.model,name:mission_report.model_mission_margin_month
 msgid "Month of the billing forecast of a margin calculation"
 msgstr "Mois du prévisionnel de facturation d'un calcul de marge"
@@ -3467,6 +3462,7 @@ msgid "Per hour"
 msgstr "À l'heure"
 
 #. module: mission_report
+#: model:ir.model.fields,field_description:mission_report.field_mission_activity_report__month_label
 #: model:ir.model.fields,field_description:mission_report.field_mission_igd_rate__label
 #: model:ir.model.fields,field_description:mission_report.field_mission_margin_igd__label
 msgid "Period"
@@ -5410,6 +5406,11 @@ msgstr ""
 "valider : un mois validé incomplet est facturé incomplet."
 
 #. module: mission_report
+#: model_terms:ir.ui.view,arch_db:mission_report.mission_activity_report_view_form
+msgid "working days of the month have no mission and no time off entered. Enter them so that the month is complete: a month validated incomplete is invoiced incomplete."
+msgstr "jours ouvrés du mois sans mission ni congé saisis. Saisissez-les pour que le mois soit complet : un mois validé incomplet est facturé incomplet."
+
+#. module: mission_report
 #. odoo-python
 #: code:addons/mission_report/models/volet.py:0
 msgid "Actual expenses of %s"
@@ -5655,8 +5656,8 @@ msgstr "Les jours validés de la mission ont changé après la création de ce b
 #. module: mission_report
 #. odoo-python
 #: code:addons/mission_report/models/activity_report.py:0
-msgid "%(count)s working day(s) of %(month)s are incomplete, without enough mission or time off: %(days)s."
-msgstr "%(count)s jour(s) ouvré(s) de %(month)s incomplets, sans mission ni congé suffisants : %(days)s."
+msgid "Incomplete working days of %(month)s, without enough mission or time off: %(count)s (%(days)s)."
+msgstr "Jours ouvrés incomplets en %(month)s, sans mission ni congé suffisants : %(count)s (%(days)s)."
 
 #. module: mission_report
 #. odoo-python

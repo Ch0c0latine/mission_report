@@ -4,6 +4,7 @@
 """What the screens let a person do, and what the server refuses."""
 from datetime import date
 
+from freezegun import freeze_time
 from lxml import etree
 
 from odoo import Command
@@ -222,3 +223,29 @@ class TestErgonomics(TransactionCase):
         form = self._time_off_form()
         self.assertEqual(form[self.type_field], kind)
         self.assertFalse(form.mission_no_leave_right)
+
+    def test_the_lock_names_the_status_of_the_report_in_the_language_of_the_user(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        self.env['ir.module.module']._load_module_terms(['mission_report'], ['fr_FR'])
+        entry = self._entry()
+        self._report().action_submit()
+        reason = entry.with_context(lang='fr_FR')._mission_lock_reason()
+        self.assertIn("(soumis)", reason)
+
+    def test_the_year_follows_the_month_picked(self):
+        Report = self.env['mission.activity.report']
+        self.assertEqual(Report._closest_year(10, date(2026, 12, 15)), 2026)
+        self.assertEqual(Report._closest_year(1, date(2026, 12, 15)), 2027)
+        self.assertEqual(Report._closest_year(12, date(2027, 1, 15)), 2026)
+        with freeze_time('2026-12-15'):
+            self._report('2026-12-01')
+            form = Form(Report.with_user(self.user))
+            self.assertEqual((form.report_month, form.report_year), ('1', '2027'))
+            form.report_month = '10'
+            self.assertEqual(form.report_year, '2026')
+            form.report_month = '1'
+            self.assertEqual(form.report_year, '2027')
+            # A year chosen by hand stays.
+            form.report_year = '2025'
+            form.report_month = '3'
+            self.assertEqual(form.report_year, '2025')
