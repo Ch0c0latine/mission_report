@@ -283,9 +283,9 @@ class HrLeave(models.Model):
         return self.mission_duration == 'hours' and company.mission_hours_outside_schedule
 
     def _plans_hours_on_the_clock(self, worked_hours):
-        # Odoo 20 compte à la minute, sur l'horloge, des heures demandées un seul jour. Une mission à
-        # l'heure ne compte que les heures de l'horaire de travail, sauf si la société les compte toutes.
-        if self.project_id and self.mission_duration == 'hours' and not self._mission_counts_all_hours():
+        # Odoo 20 compte à la minute, sur l'horloge, une saisie d'un seul jour. Une mission ne compte
+        # que les heures de l'horaire de travail, sauf des heures saisies que la société compte toutes.
+        if self.project_id and not self._mission_counts_all_hours():
             return False
         return super()._plans_hours_on_the_clock(worked_hours)
 
@@ -932,12 +932,24 @@ class HrLeave(models.Model):
             self.request_duration = self.request_date_from_period or 'am'
             self._set_request_hours(day_period='afternoon' if self.request_date_from_period == 'pm' else 'morning')
 
+    def _get_hour_from_to(self, request_date_from, request_date_to, day_period=None, count_non_working_days=False):
+        # A day of mission runs from the first to the last working hour of the day. Odoo 20 makes a single
+        # day of a working time type last its planned hours from its start, break included: 7 h out of 8.
+        if self.project_id and self.mission_duration == 'day' and not day_period:
+            employee = self.employee_id.sudo()
+            return (employee._get_hours_for_date(request_date_from, None, count_non_working_days)[0],
+                    employee._get_hours_for_date(request_date_to, None, count_non_working_days)[1])
+        return super()._get_hour_from_to(request_date_from, request_date_to, day_period=day_period,
+                                         count_non_working_days=count_non_working_days)
+
     @api.onchange('project_id', 'request_date_from')
     def _onchange_mission_duration(self):
         # Une mission au jour se saisit en journées entières, ou en demies quand l'affaire les accepte.
         if self.project_id and not self.mission_hourly \
                 and not (self.mission_half_allowed and self.mission_duration == 'half'):
             self.mission_duration = 'day'
+            # The hours of a half day or of a slot chosen before do not bound the whole day.
+            self.request_hour_from = self.request_hour_to = 0.0
 
     def _mission_days_refusing_duration(self):
         """The days of the entry whose order does not accept its duration (half day or hours): each day of
