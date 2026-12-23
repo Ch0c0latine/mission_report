@@ -45,3 +45,8 @@ access_mission_activity_report_company,Activity reports: allowed companies,missi
 access_mission_activity_report_validation_user,mission.activity.report.validation.user,mission.activity.report.validation,base.group_user,crud,"[('create_uid', '=', user.id)]"
 access_mission_activity_report_note_officer,Information per day: all,mission.activity.report.note,hr_holidays.group_hr_holidays_user,crud,
 access_mission_activity_report_note_company,Information per day: allowed companies,mission.activity.report.note,,crud,"['|', ('report_id.company_id', '=', False), ('report_id.company_id', 'in', company_ids)]"
+access_mission_margin_company,Margin calculation: allowed companies,mission.margin,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_mission_margin_month_company,"Margin calculation, month: allowed companies",mission.margin.month,,crud,"['|', ('margin_id.company_id', '=', False), ('margin_id.company_id', 'in', company_ids)]"
+access_mission_margin_igd_company,"Margin calculation, IGD line: allowed companies",mission.margin.igd,,crud,"['|', ('margin_id.company_id', '=', False), ('margin_id.company_id', 'in', company_ids)]"
+access_mission_activity_report_template_company,Excel report template: allowed companies,mission.activity.report.template,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_mission_activity_report_template_cell_company,Excel report template cell: allowed companies,mission.activity.report.template.cell,,crud,"['|', ('template_id.company_id', '=', False), ('template_id.company_id', 'in', company_ids)]"

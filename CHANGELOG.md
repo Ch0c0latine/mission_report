@@ -10,6 +10,7 @@
 - Access rights: further faults are corrected. Quota adjustments are read by administrators only.
 - Two missions with a line and a service each on one order: each line keeps the days of its mission.
 - The menus renamed by the module keep their English name when English is not installed.
+- Margin sheets and Excel report templates stay in their companies.
 
 ## 20.0.2.40.2 - 2026-12-22
 
