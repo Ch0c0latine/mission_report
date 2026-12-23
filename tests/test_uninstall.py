@@ -1,0 +1,46 @@
+# -*- coding: utf-8 -*-
+# Copyright 2026 T.T.C. SAS
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
+"""Uninstallation: Time Off comes back as Odoo wrote it, and the module can be installed again."""
+from odoo.tests.common import TransactionCase
+
+from ..hooks import take_back_entry_type
+from ..uninstall import keep_entry_type, uninstall_hook
+
+MENUS = {
+    'menu_hr_holidays_my_leaves': 'menu_hr_holidays_root',
+    'menu_hr_holidays_dashboard': 'menu_hr_holidays_root',
+    'menu_hr_holidays_management': 'menu_hr_holidays_root',
+    'menu_hr_holidays_report': 'menu_hr_holidays_root',
+    'menu_hr_holidays_configuration': 'menu_hr_holidays_root',
+    'hr_leave_menu_my': 'menu_hr_holidays_my_leaves',
+    'menu_open_department_leave_approve': 'menu_hr_holidays_management',
+}
+
+
+class TestUninstall(TransactionCase):
+
+    def _native(self, name):
+        return self.env.ref('hr_holidays.%s' % name).with_context(lang='en_US')
+
+    def test_time_off_comes_back(self):
+        uninstall_hook(self.env)
+        self.env.invalidate_all()
+        for name, parent in MENUS.items():
+            self.assertEqual(self._native(name).parent_id, self._native(parent), name)
+        self.assertEqual(self._native('menu_hr_holidays_my_leaves').name, 'My Time')
+        self.assertEqual(self._native('menu_hr_holidays_report').name, 'Reporting')
+        self.assertEqual(self._native('hr_leave_action_my').name, 'My Time Off')
+        self.assertEqual(self._native('hr_leave_action_action_approve_department').name, 'All Time Off')
+        self.assertIn('waiting_for_me', self._native('hr_leave_action_action_approve_department').context)
+        self.assertEqual(self._native('action_hr_holidays_dashboard').name, 'All Time Off')
+        self.assertEqual(self._native('hr_leave_report_calendar_view').priority, 16)
+        self.assertFalse(self.env.ref('mission_report.embedded_action_project_entries_tasks',
+                                      raise_if_not_found=False))
+
+    def test_entry_type_is_taken_back(self):
+        entry_type = self.env.ref('mission_report.hr_leave_type_activite')
+        keep_entry_type(self.env)
+        self.assertFalse(self.env.ref('mission_report.hr_leave_type_activite', raise_if_not_found=False))
+        take_back_entry_type(self.env)
+        self.assertEqual(self.env.ref('mission_report.hr_leave_type_activite'), entry_type)

@@ -17,7 +17,25 @@ COLUMNS = (
 )
 
 
+def take_back_entry_type(env):
+    """After an uninstallation, the type of the entries stayed with them (see uninstall.py).
+
+    The installation gives it its name again instead of creating a second one."""
+    Data = env['ir.model.data']
+    if env.ref('mission_report.hr_leave_type_activite', raise_if_not_found=False):
+        return
+    types = env['hr.work.entry.type'].with_context(active_test=False, lang='en_US').search(
+        [('name', 'in', ['Activity', 'Activité']), ('active', '=', False),
+         ('requires_allocation', '=', False)], order='id')
+    named = Data.search([('model', '=', types._name), ('res_id', 'in', types.ids)]).mapped('res_id')
+    free = types.filtered(lambda t: t.id not in named)
+    if free:
+        Data.create({'module': 'mission_report', 'name': 'hr_leave_type_activite',
+                     'model': types._name, 'res_id': free[0].id, 'noupdate': True})
+
+
 def pre_init_hook(env):
+    take_back_entry_type(env)
     cr = env.cr
     for table, column in COLUMNS:
         cr.execute("SELECT to_regclass(%s)", (table,))
