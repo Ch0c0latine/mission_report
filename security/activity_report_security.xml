@@ -27,4 +27,48 @@
         <field name="global" eval="True"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
+    <!-- The information per day follows its report. -->
+    <record id="mission_activity_report_note_rule_user" model="ir.rule">
+        <field name="name">Information per day: own, approved or managed reports</field>
+        <field name="model_id" ref="model_mission_activity_report_note"/>
+        <field name="domain_force">['|', '|',
+            ('report_id.employee_id.user_id', '=', user.id),
+            ('report_id.employee_id.leave_manager_id', '=', user.id),
+            ('report_id.employee_id.parent_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="mission_activity_report_note_rule_officer" model="ir.rule">
+        <field name="name">Information per day: all</field>
+        <field name="model_id" ref="model_mission_activity_report_note"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('hr_holidays.group_hr_holidays_user'))]"/>
+    </record>
+
+    <record id="mission_activity_report_note_rule_company" model="ir.rule">
+        <field name="name">Information per day: allowed companies</field>
+        <field name="model_id" ref="model_mission_activity_report_note"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">['|', ('report_id.company_id', '=', False), ('report_id.company_id', 'in', company_ids)]</field>
+    </record>
+
+    <!-- Windows: each user has their own. -->
+    <record id="mission_activity_report_export_own_rule" model="ir.rule">
+        <field name="name">Export window: own</field>
+        <field name="model_id" ref="model_mission_activity_report_export"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="mission_activity_report_validation_own_rule" model="ir.rule">
+        <field name="name">Validation window: own</field>
+        <field name="model_id" ref="model_mission_activity_report_validation"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="mission_igd_wizard_own_rule" model="ir.rule">
+        <field name="name">IGD window: own</field>
+        <field name="model_id" ref="model_mission_igd_wizard"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
 </odoo>

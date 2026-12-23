@@ -216,6 +216,7 @@ class MissionActivityReport(models.Model):
         missions = defaultdict(list)
         for project in Project.browse(sorted(ids | others)).exists():
             lines = lines_of[project.id] if project.id in lines_of else self._sale_lines_of(project)
+            lines -= self._sale_lines_of_other_services(project, lines)
             shares = self._sale_line_shares(project, days.get(project.id, []), lines,
                                             problems if project.id in ids else None)
             for line in lines & targets:
@@ -244,6 +245,22 @@ class MissionActivityReport(models.Model):
                         changed.setdefault(move, []).append((line, old, share))
         self._sale_flag_drafts(changed)
         self._sale_flag_orders(problems)
+
+    @api.model
+    def _sale_lines_of_other_services(self, project, lines):
+        """Lines of an order that are those of another mission: the mission has its own line there, the other
+        one a line of another service (a mission has entries). Lines of one service are shared by their
+        missions."""
+        own = project.sale_line_id
+        if own not in lines:
+            return self.env['sale.order.line']
+        others = self.env['project.project'].sudo().search([
+            ('sale_line_id', 'in', own.order_id.order_line.ids), ('id', '!=', project.id)])
+        if others:
+            entered = self.env['hr.leave'].sudo()._read_group(
+                [('project_id', 'in', others.ids)], ['project_id'])
+            others &= self.env['project.project'].sudo().union(*[other for other, in entered])
+        return others.sale_line_id.filtered(lambda l: l.product_id != own.product_id)
 
     @api.model
     def _sale_projects_of_lines(self, lines):

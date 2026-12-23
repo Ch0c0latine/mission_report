@@ -500,6 +500,9 @@ class HrLeave(models.Model):
         activity_type = self._get_default_activity_leave_type()
         Project = self.env['project.project'].sudo()
         plain = self._mission_is_plain_employee()
+        if plain and any(vals.get('project_id') for vals in vals_list):
+            # Set by a client, it would skip the checks of Odoo.
+            self = self.with_context(leave_fast_create=False)
         if plain:
             # Neither by the values nor by the defaults of the context.
             dated = all(vals.get('request_date_from') for vals in vals_list)
@@ -798,6 +801,7 @@ class HrLeave(models.Model):
                     vals.get('project_id') or ('project_id' not in vals and any(self.sudo().mapped('project_id')))):
                 vals = {key: value for key, value in vals.items() if key not in MISSION_COMPUTED_FIELDS}
                 recompute = 'project_id' in vals
+                self = self.with_context(leave_fast_create=False)
             self = self._mission_prepare_edit(vals)
         # Self-heal records still pointing at a stale/misconfigured Activité type
         # (e.g. created before _get_default_activity_leave_type started avoiding
