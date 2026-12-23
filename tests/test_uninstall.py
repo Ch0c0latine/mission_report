@@ -2,6 +2,7 @@
 # Copyright 2026 T.T.C. SAS
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 """Uninstallation: Time Off comes back as Odoo wrote it, and the module can be installed again."""
+from odoo import release
 from odoo.tests.common import TransactionCase
 
 from ..hooks import take_back_entry_type
@@ -27,6 +28,10 @@ class TestUninstall(TransactionCase):
         uninstall_hook(self.env)
         self.env.invalidate_all()
         for name, parent in MENUS.items():
+            # Odoo 20 no longer writes this menu: the module's own one is removed.
+            if name == 'hr_leave_menu_my' and release.version_info[0] >= 20:
+                self.assertFalse(self.env.ref('hr_holidays.%s' % name, raise_if_not_found=False), name)
+                continue
             self.assertEqual(self._native(name).parent_id, self._native(parent), name)
         self.assertEqual(self._native('menu_hr_holidays_my_leaves').name, 'My Time')
         self.assertEqual(self._native('menu_hr_holidays_report').name, 'Reporting')
