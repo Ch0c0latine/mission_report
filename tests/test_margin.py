@@ -457,6 +457,19 @@ class TestMargin(TransactionCase):
         bodies = " ".join(sheet.order_id.message_ids.mapped('body'))
         self.assertIn("Renegotiated with the customer", bodies)
 
+    def test_the_reason_of_a_change_is_written_in_the_language_of_the_user(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        self.env['ir.module.module']._load_module_terms(['mission_report'], ['fr_FR'])
+        partner = self.env['res.partner'].create({'name': "Client langue"})
+        sheet = self._sheet(partner_id=partner.id, daily_rate=500.0)
+        sheet.action_create_order()
+        sheet.daily_rate = 520.0
+        self.env['mission.margin.condition.wizard'].with_context(lang='fr_FR').create(
+            {'margin_id': sheet.id, 'reason': 'client'}).action_confirm()
+        bodies = " ".join(sheet.order_id.message_ids.mapped('body'))
+        self.assertIn("Renégociation", bodies)
+        self.assertNotIn("Renegotiation with the customer", bodies)
+
     def test_the_totals_are_those_of_the_mission(self):
         sheet = self._sheet(duration_months=6.0, mission_days=14.0)
         self.assertAlmostEqual(sheet.mission_days_total, 14.0, delta=0.01)

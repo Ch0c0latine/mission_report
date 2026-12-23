@@ -54,8 +54,8 @@ class MissionActivityReportValidation(models.TransientModel):
                 wizard.message = False
                 continue
             days = report._missing_day_labels()
-            lines = [_("%(count)s working day(s) of %(month)s are incomplete, without enough mission or time off: "
-                       "%(days)s.", count=len(days), month=report.month_label, days=", ".join(days))]
+            lines = [_("Incomplete working days of %(month)s, without enough mission or time off: "
+                       "%(count)s (%(days)s).", count=len(days), month=report.month_label, days=", ".join(days))]
             pending = self.env['hr.leave'].sudo().search_count([
                 ('employee_id', '=', report.employee_id.id), ('project_id', '=', False),
                 ('state', 'in', ('confirm', 'validate1')),
@@ -119,7 +119,7 @@ class MissionActivityReport(models.Model):
         compute='_compute_report_month', inverse='_inverse_report_month')
     # Libellé distinct de celui de date_from : deux champs d'un même modèle qui
     # portent le même libellé, et Odoo le signale à chaque mise à jour.
-    month_label = fields.Char(string="Month in letters", compute='_compute_report_month')
+    month_label = fields.Char(string="Period", compute='_compute_report_month')
     state = fields.Selection([
         ('draft', "Draft"),
         ('submitted', "Submitted"),
@@ -176,6 +176,26 @@ class MissionActivityReport(models.Model):
     def _onchange_employee_id_month(self):
         if not self._origin and self.employee_id and self.date_from:
             self.date_from = self._next_free_month(self.employee_id, self.date_from.replace(day=1))
+
+    @api.model
+    def _closest_year(self, month, today):
+        """The year that puts ``month`` closest to today, the past one when both are as close."""
+        return min((today.year - 1, today.year, today.year + 1),
+                   key=lambda year: (abs((year - today.year) * 12 + month - today.month), year))
+
+    @api.onchange('report_month')
+    def _onchange_report_month_year(self):
+        # The year proposed is that of the first free month: in December it is the next one, and kept for
+        # October it would name a month to come. A year the user chose (other than the date's) stays.
+        if self._origin or not (self.report_month and self.report_year and self.date_from) \
+                or int(self.report_year) != self.date_from.year:
+            return
+        month = int(self.report_month)
+        if month == self.date_from.month:
+            return
+        year = self._closest_year(month, fields.Date.context_today(self))
+        self.date_from = date(year, month, 1)
+        self.report_year = str(year)
 
     @api.depends('employee_id', 'state')
     @api.depends_context('uid')

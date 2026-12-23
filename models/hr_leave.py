@@ -619,7 +619,7 @@ class HrLeave(models.Model):
         if report:
             return _("This entry is part of the report \"%(report)s\" (%(state)s): its days can no "
                      "longer be changed.", report=report.display_name,
-                     state=dict(report._fields['state'].selection)[report.state].lower())
+                     state=dict(report._fields['state']._description_selection(self.env))[report.state].lower())
         invoices = self._mission_invoices('posted')
         if invoices:
             return _("This entry has been invoiced (%(invoices)s): its days can no longer be changed.",

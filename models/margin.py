@@ -1007,7 +1007,7 @@ class MissionMarginConditionWizard(models.TransientModel):
         else:
             same = lines.filtered(lambda line: not margin.currency_id.compare_amounts(line.price_unit, old))
             (same or lines[:1]).write({'price_unit': new})
-        reason = dict(self._fields['reason'].selection)[self.reason]
+        reason = dict(self._fields['reason']._description_selection(self.env))[self.reason]
         body = Markup("<b>%s</b>: %s &#8594; %s<br/>%s%s") % (
             reason, format_amount(self.env, old, margin.currency_id), format_amount(self.env, new, margin.currency_id),
             _("Recorded by %s.", self.env.user.name),
