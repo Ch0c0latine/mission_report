@@ -538,6 +538,9 @@ class HrLeave(models.Model):
         activity_type = self._get_default_activity_leave_type()
         Project = self.env['project.project'].sudo()
         plain = self._mission_is_plain_employee()
+        if plain and any(vals.get('project_id') for vals in vals_list):
+            # Set by a client, it would skip the checks of Odoo.
+            self = self.with_context(leave_fast_create=False)
         if plain:
             # Neither by the values nor by the defaults of the context.
             dated = all(vals.get('request_date_from') for vals in vals_list)
@@ -865,6 +868,7 @@ class HrLeave(models.Model):
                     vals.get('project_id') or ('project_id' not in vals and any(self.sudo().mapped('project_id')))):
                 vals = {key: value for key, value in vals.items() if key not in MISSION_COMPUTED_FIELDS + MISSION_ENGINE_FIELDS}
                 recompute = 'project_id' in vals
+                self = self.with_context(leave_fast_create=False)
             self = self._mission_prepare_edit(vals)
         # Self-heal records still pointing at a stale/misconfigured Activité type
         # (e.g. created before _get_default_activity_leave_type started avoiding
@@ -1180,14 +1184,16 @@ class HrLeave(models.Model):
                 continue
             name = record.with_context(lang='en_US').name
             french = self._RENAMED_FRENCH.get(xmlid, name)
+            # The English value is said again: without it, Odoo gives it the French one when English is
+            # not installed.
             record.update_field_translations(
-                'name', {lang: french if lang.startswith('fr') else name for lang in langs})
+                'name', dict({lang: french if lang.startswith('fr') else name for lang in langs}, en_US=name))
         for model_name, field_name in self._RENAMED_FIELDS:
             field = self.env['ir.model.fields']._get(model_name, field_name)
             description = field.with_context(lang='en_US').field_description
             french = self._RENAMED_FRENCH.get('%s,%s' % (model_name, field_name), description)
-            field.update_field_translations(
-                'field_description', {lang: french if lang.startswith('fr') else description for lang in langs})
+            field.update_field_translations('field_description', dict(
+                {lang: french if lang.startswith('fr') else description for lang in langs}, en_US=description))
         # Les libellés de champs sont mis en cache par le registre.
         for cache_name in ('default', 'stable'):
             self.env.transaction.invalidate_ormcache(cache_name)

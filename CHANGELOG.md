@@ -7,6 +7,9 @@
   only). At the next synchronisation the delivered quantity of such a line rises to the total, with a note
   on its order; a quantity corrected by hand is left as it is.
 - An employee no longer gives their activity report to another employee; a manager still does.
+- Access rights: further faults are corrected. Quota adjustments are read by administrators only.
+- Two missions with a line and a service each on one order: each line keeps the days of its mission.
+- The menus renamed by the module keep their English name when English is not installed.
 
 ## 20.0.2.40.2 - 2026-12-22
 

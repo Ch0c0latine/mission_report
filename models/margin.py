@@ -828,7 +828,8 @@ class MissionMargin(models.Model):
         """The order and the project of a sheet are the same mission: each takes the other's when it has none."""
         for m in self:
             if m.order_id and m.project_id and not m.order_id.project_id:
-                m.order_id.sudo().project_id = m.project_id
+                if m.order_id.has_access('write'):
+                    m.order_id.sudo().project_id = m.project_id
             elif m.order_id and not m.project_id and m.order_id.project_id:
                 m.project_id = m.order_id.project_id
 

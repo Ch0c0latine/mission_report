@@ -162,3 +162,29 @@ class TestSaleDelivery(TransactionCase):
         self._validate(second)
         self.env['mission.activity.report']._cron_sale_sync_delivered()
         self.assertEqual(self.line.qty_delivered, 8.0)
+
+    def _second_line(self, product, quantity):
+        """A second line on the order, for the mission of B."""
+        line = self.env['sale.order.line'].create({
+            'order_id': self.order.id, 'product_id': product.id, 'product_uom_qty': quantity})
+        entry, second = self._shared_line()
+        self.project_b.sale_line_id = line
+        return line, second
+
+    def test_two_missions_on_two_lines_of_one_product_count_each_day_once(self):
+        self.line.product_uom_qty = 5.0
+        line, second = self._second_line(self.service, 5.0)
+        self._validate(self.report)  # 9 days of A, 2 of B
+        self._validate(second)  # 3 days of B
+        self.assertEqual(self.line.qty_delivered + line.qty_delivered, 14.0)
+        self.assertEqual(self.line.qty_delivered, 7.0)
+        self.assertEqual(line.qty_delivered, 7.0)
+
+    def test_two_missions_with_a_line_and_a_service_each_keep_their_days(self):
+        other = self.env['product.product'].create({
+            'name': 'Other service', 'type': 'service', 'invoice_policy': 'delivery'})
+        line, second = self._second_line(other, 5.0)
+        self._validate(self.report)
+        self._validate(second)
+        self.assertEqual(self.line.qty_delivered, 9.0)  # A
+        self.assertEqual(line.qty_delivered, 5.0)  # B: 2 + 3

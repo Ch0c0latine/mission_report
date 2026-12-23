@@ -156,3 +156,71 @@ class TestEntryRights(TransactionCase):
                 'employee_id': self.employee.id, 'date_from': '%s-04-01' % YEAR})
         report = Report.with_context(default_date_from='%s-05-20' % YEAR).create({'employee_id': self.employee.id})
         self.assertEqual(report.date_from, date(YEAR, 5, 1))
+
+    def _note(self, user):
+        report = self._report().sudo()
+        return self.env['mission.activity.report.note'].create(
+            {'report_id': report.id, 'date': date(2031, 3, 5), 'note': "Note"}).with_user(user)
+
+    def test_the_information_per_day_follows_its_report(self):
+        note = self._note(self.other)
+        portal = new_test_user(self.env, 'rights_portal_mission_report', groups='base.group_portal')
+        Note = self.env['mission.activity.report.note']
+        for user in (self.other, portal):
+            with self.assertRaises(AccessError):
+                note.with_user(user).read(['note'])
+            with self.assertRaises(AccessError):
+                note.with_user(user).write({'note': "Changed"})
+            with self.assertRaises(AccessError):
+                Note.with_user(user).create({'report_id': note.report_id.id, 'date': date(2031, 3, 6), 'note': "New"})
+            with self.assertRaises(AccessError):
+                note.with_user(user).unlink()
+        self.assertFalse(Note.with_user(self.other).search([('id', '=', note.id)]))
+        for user in (self.user, self.manager):
+            self.env.invalidate_all()
+            note.with_user(user).write({'note': user.login})
+            self.assertEqual(note.with_user(user).note, user.login)
+            Note.with_user(user).create(
+                {'report_id': note.report_id.id, 'date': date(2031, 3, 7), 'note': "Added"}).unlink()
+
+    def test_a_window_belongs_to_who_opened_it(self):
+        report = self._report().sudo()
+        for model, vals in (('mission.activity.report.export', {'report_ids': [Command.set(report.ids)]}),
+                            ('mission.activity.report.validation', {'report_id': report.id})):
+            if model == 'mission.activity.report.export':
+                vals['template_id'] = self.env['mission.activity.report.template'].search([], limit=1).id
+            window = self.env[model].with_user(self.user).create(vals)
+            self.env.invalidate_all()
+            with self.assertRaises(AccessError):
+                window.with_user(self.other).read(['create_date'])
+                self.env[model].with_user(self.other).browse(window.id).check_access('read')
+
+    def test_quota_adjustments_are_read_by_who_manages_them(self):
+        with self.assertRaises(AccessError):
+            self.env['mission.igd.adjustment'].with_user(self.user).search([])
+
+    def test_a_sheet_does_not_link_an_order_its_user_cannot_change(self):
+        manager = new_test_user(self.env, 'rights_projects_mission_report',
+                                groups='base.group_user,project.group_project_manager')
+        order = self.env['sale.order'].create({'partner_id': self.client.id})
+        self.env['mission.margin'].with_user(manager).create({'order_id': order.id, 'project_id': self.project.id})
+        self.assertFalse(order.project_id)
+
+    def test_a_sheet_links_an_order_its_user_changes(self):
+        seller = new_test_user(self.env, 'rights_seller_mission_report',
+                               groups='base.group_user,sales_team.group_sale_manager')
+        order = self.env['sale.order'].create({'partner_id': self.client.id})
+        self.env['mission.margin'].with_user(seller).create({'order_id': order.id, 'project_id': self.project.id})
+        self.assertEqual(order.project_id, self.project)
+
+    def test_a_context_of_the_client_does_not_approve_an_entry(self):
+        leave_type = self.env['hr.leave']._get_default_activity_leave_type()
+        leave_type.sudo().leave_validation_type = 'hr'
+        entry = self.env['hr.leave'].with_user(self.user).with_context(leave_fast_create=True).create({
+            'employee_id': self.employee.id, 'project_id': self.project.id,
+            'request_date_from': '2031-03-24', 'request_date_to': '2031-03-24'})
+        self.assertEqual(entry.state, 'confirm')
+        with self.assertRaises(UserError):
+            entry.with_context(leave_fast_create=True).write({'state': 'validate'})
+            self.env.flush_all()
+        self.assertEqual(entry.sudo().state, 'confirm')
