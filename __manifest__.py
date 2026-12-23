@@ -82,6 +82,7 @@ Requires the Python package openpyxl. Works with the sibling module expense_scan
         ],
     },
     'pre_init_hook': 'pre_init_hook',
+    'uninstall_hook': 'uninstall_hook',
     'installable': True,
     'application': True,
 }
