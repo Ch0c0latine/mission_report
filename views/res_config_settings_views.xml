@@ -169,7 +169,7 @@
                             <div class="content-group">
                                 <button name="%(mission_report.action_mission_public_holiday_wizard)d"
                                         type="action" string="Generate public holidays"
-                                        class="btn-link ps-0" icon="oi-arrow-right"/>
+                                        class="btn-link ps-0" icon="east"/>
                             </div>
                         </setting>
                         <setting id="mission_report_templates" string="Excel templates of the reports"
@@ -177,7 +177,7 @@
                             <div class="content-group">
                                 <button name="%(mission_report.action_mission_activity_report_template)d"
                                         type="action" string="Excel templates"
-                                        class="btn-link ps-0" icon="oi-arrow-right"/>
+                                        class="btn-link ps-0" icon="east"/>
                             </div>
                         </setting>
                     </block>

@@ -20,3 +20,4 @@ from . import test_ergonomics
 from . import test_entry_rights
 from . import test_uninstall
 from . import test_sale_views
+from . import test_icons

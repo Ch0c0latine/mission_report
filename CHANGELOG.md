@@ -2,6 +2,7 @@
 
 ## 20.0.2.40.4 - 2026-12-23
 
+- Current Odoo 20: the icons of the settings are drawn again.
 - Uninstalling leaves no menu of the module under Time Off.
 - Uninstalling the module gives the Time Off application back its menus and screens. The entries and their
   type stay; the module can be installed again with them.
