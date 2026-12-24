@@ -249,3 +249,23 @@ class TestErgonomics(TransactionCase):
             form.report_year = '2025'
             form.report_month = '3'
             self.assertEqual(form.report_year, '2025')
+
+    # -- the month overview read by an employee who is not a time off officer ----
+
+    def test_the_overview_names_the_mission_of_an_ordinary_employee(self):
+        leave = self._entry('2026-11-02', '2026-11-05')
+        row = self.env['hr.leave.report.calendar'].with_user(self.user).with_context(short_name=True).search(
+            [('employee_id', '=', self.employee.id), ('request_date_from', '=', leave.request_date_from)])
+        self.assertTrue(row.display_name.startswith('Ergo Project'), row.display_name)
+
+    def test_the_list_of_calculations_has_one_column_named_order(self):
+        arch = etree.fromstring(self.env['mission.margin'].get_view(
+            self.env.ref('mission_report.mission_margin_view_list').id, 'list')['arch'])
+        fields = self.env['mission.margin']._fields
+        labels = [node.get('string') or fields[node.get('name')].string for node in arch.xpath("//field")
+                  if not node.get('column_invisible')]
+        self.assertEqual(len(labels), len(set(labels)), labels)
+
+    def test_the_year_of_the_holidays_has_no_thousands_separator(self):
+        arch = self.env.ref('mission_report.mission_public_holiday_wizard_view_form').arch
+        self.assertIn('enable_formatting', etree.fromstring(arch).xpath("//field[@name='year']")[0].get('options'))

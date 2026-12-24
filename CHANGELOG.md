@@ -2,6 +2,12 @@
 
 ## 20.0.2.40.4 - 2026-12-23
 
+- Odoo 20: the month overview names the mission of an employee who is not a time off officer.
+- The title of a new entry of the month overview is in the language of the user.
+- Public holidays: the year is written without a thousands separator.
+- Margin calculations: only one column is titled "Order".
+- Activity report: the scroll bar of the grid stays visible.
+- Project: the position of the travel allowances takes the whole width, its last column is no longer cut.
 - Current Odoo 20: the icons of the settings are drawn again.
 - Uninstalling leaves no menu of the module under Time Off.
 - Uninstalling the module gives the Time Off application back its menus and screens. The entries and their

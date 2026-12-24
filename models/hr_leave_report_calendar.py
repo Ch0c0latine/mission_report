@@ -90,7 +90,8 @@ class HrLeaveDisplayNameMixin(models.AbstractModel):
         # Odoo 20 titre le calendrier et les saisies d'après le type (« Activité ») : une mission porte
         # le nom de sa mission, comme le faisait la vue d'ensemble en 19.
         project = leave.sudo().project_id if 'project_id' in leave._fields else False
-        if project and work_entry_type_display:
+        # Odoo passes no type to those who are not time off officers: a mission is named all the same.
+        if project:
             work_entry_type_display = project.name
         return super()._build_leave_display_name(
             tz, leave, employee_name, work_entry_type_display, duration_display)

@@ -15,7 +15,7 @@
                 <field name="project_id" optional="show"/>
                 <field name="order_id" optional="show"/>
                 <field name="daily_rate" optional="show"/>
-                <field name="order_gap_short" string="Order" optional="show" class="text-warning"/>
+                <field name="order_gap_short" optional="show" class="text-warning"/>
                 <field name="margin_month" optional="show"/>
                 <field name="margin_rate" widget="percentage" optional="show"
                        decoration-danger="margin_rate &lt; 0" decoration-warning="margin_rate &gt;= 0 and margin_rate &lt; 0.2"/>
