@@ -119,6 +119,15 @@ class TestIgd(TestSaleDelivery):
         self.assertAlmostEqual(sum(expenses.mapped('total_amount')), 9 * 48.30 + 2 * 36.40)
         self.assertEqual(set(expenses.project_id.ids), {self.project_a.id})
 
+    def test_a_generated_allowance_carries_no_tax(self):
+        """Flat allowances: the purchase tax of the category is not taken over."""
+        tax = self.env['account.tax'].create({
+            'name': "IGD taxe", 'amount': 10.0, 'type_tax_use': 'purchase', 'company_id': self.company.id})
+        (self.meal | self.lodging).write({'supplier_taxes_id': [(6, 0, tax.ids)]})
+        expenses = self._generated()
+        self.assertFalse(expenses.tax_ids)
+        self.assertEqual(set(expenses.mapped('tax_amount')), {0.0})
+
     def test_no_meal_on_a_day_with_a_real_meal(self):
         self.env['hr.expense'].create({
             'name': 'Déjeuner', 'employee_id': self.employee.id, 'product_id': self.real_meal.id,
