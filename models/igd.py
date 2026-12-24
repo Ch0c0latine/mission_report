@@ -254,6 +254,20 @@ class HrExpense(models.Model):
     project_id = fields.Many2one('project.project')
     igd_generated = fields.Boolean(readonly=True, copy=False, groups=IGD_GROUP)
 
+    # Une IGD ne porte pas de TVA récupérable : saisie à la main, ou passée dans une catégorie IGD,
+    # la dépense ne prend pas la taxe d'achat par défaut de l'article.
+
+    @api.depends('product_id', 'company_id')
+    def _compute_tax_ids(self):
+        super()._compute_tax_ids()
+        self.filtered(lambda e: e.product_id.igd_category).tax_ids = [(5, 0, 0)]
+
+    @api.onchange('product_id')
+    def _onchange_igd_no_receipt_tax(self):
+        """La TVA du justificatif (expense_scan) saisie avant le changement de catégorie tombe avec la taxe."""
+        if 'scan_tax_amount' in self._fields and self.product_id.igd_category:
+            self.scan_tax_amount = 0.0
+
     @api.model_create_multi
     def create(self, vals_list):
         expenses = super().create(vals_list)
@@ -264,6 +278,9 @@ class HrExpense(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
+        if 'product_id' in vals and 'scan_tax_amount' in self._fields and 'scan_tax_amount' not in vals:
+            self.filtered(lambda e: e.scan_tax_amount and not e.tax_ids and e.product_id.igd_category
+                          ).scan_tax_amount = 0.0
         if 'product_id' in vals and 'reinvoice_mode' not in vals:
             self._igd_not_reinvoiced()
         moved = {'product_id', 'date', 'employee_id'} & set(vals)
