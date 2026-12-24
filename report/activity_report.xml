@@ -67,7 +67,7 @@
             .o_activity_preview .o_activity_scroll::-webkit-scrollbar { height: 10px; }
             .o_activity_preview .o_activity_scroll::-webkit-scrollbar-track { background: #f1f3f5; }
             .o_activity_preview .o_activity_scroll::-webkit-scrollbar-thumb { background: #adb5bd; border-radius: 5px; }
-            .o_activity_preview .o_activity_scroll .o_activity_grid { min-width: 860px; }
+            .o_activity_preview .o_activity_scroll .o_activity_grid { min-width: 800px; }
             .o_activity_preview .o_activity_days { display: none; font-size: 14px; }
             .o_activity_day { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #dee2e6; }
             .o_activity_day > strong { flex: 0 0 62px; }

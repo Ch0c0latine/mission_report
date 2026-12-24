@@ -743,6 +743,9 @@ class MissionActivityReport(models.Model):
                         'project_id': project.id,
                         'company_id': (self.employee_id.company_id or company).id,
                         'igd_generated': True,
+                        # A flat allowance: no receipt, hence no tax to recover, whatever the
+                        # category carries by default.
+                        'tax_ids': [(5, 0, 0)],
                     })
                     made |= expense
                     taken.add((product.id, day))
