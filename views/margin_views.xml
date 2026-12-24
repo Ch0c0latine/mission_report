@@ -14,12 +14,12 @@
                 <field name="consultant_id" optional="show"/>
                 <field name="project_id" optional="show"/>
                 <field name="order_id" optional="show"/>
-                <field name="daily_rate" optional="show"/>
+                <field name="daily_rate" optional="show" width="190px"/>
                 <field name="order_gap_short" optional="show" class="text-warning"/>
                 <field name="margin_month" optional="show"/>
                 <field name="margin_rate" widget="percentage" optional="show"
                        decoration-danger="margin_rate &lt; 0" decoration-warning="margin_rate &gt;= 0 and margin_rate &lt; 0.2"/>
-                <field name="margin_duration" optional="show"/>
+                <field name="margin_duration" optional="show" width="200px"/>
                 <field name="currency_id" column_invisible="1"/>
             </list>
         </field>
