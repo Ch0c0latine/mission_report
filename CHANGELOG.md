@@ -2,6 +2,8 @@
 
 ## 19.0.2.40.3 - 2026-12-23
 
+- Activity report at 1440 px: the last days of the month are no longer out of the screen.
+- Margin calculations: the headers "Daily rate sold (TJM)" and "Margin over the mission" are whole.
 - The title of a new entry of the month overview is in the language of the user.
 - Public holidays: the year is written without a thousands separator.
 - Margin calculations: only one column is titled "Order".
