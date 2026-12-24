@@ -249,3 +249,15 @@ class TestErgonomics(TransactionCase):
             form.report_year = '2025'
             form.report_month = '3'
             self.assertEqual(form.report_year, '2025')
+
+    def test_the_list_of_calculations_has_one_column_named_order(self):
+        arch = etree.fromstring(self.env['mission.margin'].get_view(
+            self.env.ref('mission_report.mission_margin_view_list').id, 'list')['arch'])
+        fields = self.env['mission.margin']._fields
+        labels = [node.get('string') or fields[node.get('name')].string for node in arch.xpath("//field")
+                  if not node.get('column_invisible')]
+        self.assertEqual(len(labels), len(set(labels)), labels)
+
+    def test_the_year_of_the_holidays_has_no_thousands_separator(self):
+        arch = self.env.ref('mission_report.mission_public_holiday_wizard_view_form').arch
+        self.assertIn('enable_formatting', etree.fromstring(arch).xpath("//field[@name='year']")[0].get('options'))

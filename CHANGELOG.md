@@ -2,6 +2,11 @@
 
 ## 19.0.2.40.3 - 2026-12-23
 
+- The title of a new entry of the month overview is in the language of the user.
+- Public holidays: the year is written without a thousands separator.
+- Margin calculations: only one column is titled "Order".
+- Activity report: the scroll bar of the grid stays visible.
+- Project: the position of the travel allowances takes the whole width, its last column is no longer cut.
 - Uninstalling the module gives the Time Off application back its menus and screens. The entries and their
   type stay; the module can be installed again with them.
 - The list of sales orders keeps Odoo's delivery date column, hidden, so that the other sales lists open.

@@ -317,7 +317,7 @@
         <field name="arch" type="xml">
             <form string="Generate French public holidays">
                 <group>
-                    <field name="year" options="{'format': false}"/>
+                    <field name="year" options="{'enable_formatting': false}"/>
                     <field name="company_id" groups="base.group_multi_company"/>
                     <field name="alsace_moselle"/>
                 </group>

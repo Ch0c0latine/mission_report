@@ -5774,3 +5774,9 @@ msgstr "Seul un responsable peut attribuer un compte rendu à un autre salarié.
 #: code:addons/mission_report/models/activity_report_sale.py:0
 msgid "%(line)s, shared by several missions (%(missions)s): delivered %(old)s, now %(new)s"
 msgstr "%(line)s, commune à plusieurs missions (%(missions)s) : livré %(old)s, désormais %(new)s"
+
+#. module: mission_report
+#. odoo-javascript
+#: code:addons/mission_report/static/src/js/overview_calendar.js:0
+msgid "New entry"
+msgstr "Nouvelle saisie"

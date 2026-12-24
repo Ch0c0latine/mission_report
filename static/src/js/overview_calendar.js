@@ -14,6 +14,7 @@
 import { onMounted, onWillStart, onWillUnmount, onWillUpdateProps } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { serializeDate } from "@web/core/l10n/dates";
+import { _t } from "@web/core/l10n/translation";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 
@@ -150,7 +151,7 @@ patch(TimeOffReportCalendarController.prototype, {
                 TimeOffFormViewDialog,
                 {
                     resModel: "hr.leave",
-                    title: "Nouvelle saisie",
+                    title: _t("New entry"),
                     context,
                     size: "md",
                     onRecordSaved: () => this.model.load(),
