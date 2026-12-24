@@ -2,6 +2,8 @@
 
 ## 19.0.2.40.3 - 2026-12-23
 
+- Travel allowance entered by hand, or an expense moved to an allowance category: no tax (it took the purchase tax
+  of the category). Existing expenses are not changed.
 - Generated travel allowances carry no tax: they took the purchase tax of their category.
 - Activity report at 1440 px: the last days of the month are no longer out of the screen.
 - Margin calculations: the headers "Daily rate sold (TJM)" and "Margin over the mission" are whole.
