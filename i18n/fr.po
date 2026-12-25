@@ -5780,3 +5780,8 @@ msgstr "%(line)s, commune à plusieurs missions (%(missions)s) : livré %(old)s,
 #: code:addons/mission_report/static/src/js/overview_calendar.js:0
 msgid "New entry"
 msgstr "Nouvelle saisie"
+
+#. module: mission_report
+#: model:product.template,name:mission_report.product_mission_days_delivered
+msgid "Mission days (delivered)"
+msgstr "Jours de mission (livrés)"

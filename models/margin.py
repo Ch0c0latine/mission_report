@@ -839,17 +839,28 @@ class MissionMargin(models.Model):
 
     def _quote_product(self):
         """The service of the days: a service sold, not expensed, whose tasks go to the project of the order
-        (a product tied to a project or a template of its own would open a second project)."""
+        (a product tied to a project or a template of its own would open a second project). A fixed price
+        takes a service invoiced as ordered: on delivered quantities, the validated days would multiply it."""
+        forfait = self[:1].billing_mode == 'forfait'
+        as_ordered, delivered = (self.env.ref('mission_report.%s' % name, raise_if_not_found=False)
+                                 for name in ('product_mission_days', 'product_mission_days_delivered'))
+        own = [template.id for template in (as_ordered, delivered) if template]
         domain = [('type', '=', 'service'), ('sale_ok', '=', True), ('can_be_expensed', '=', False),
                   ('service_tracking', '=', 'task_in_project'), ('project_id', '=', False),
-                  ('project_template_id', '=', False)]
+                  ('project_template_id', '=', False), ('product_tmpl_id', 'not in', own)]
+        if forfait:
+            domain.append(('invoice_policy', '=', 'order'))
         Product = self.env['product.product']
         found = (Product.search(domain + [('name', 'ilike', 'assistance technique')], order='id desc', limit=1)
                  or Product.search(domain, order='id desc', limit=1))
         if found:
             return found
-        # A database with no such service: the one delivered with the module.
-        template = self.env.ref('mission_report.product_mission_days', raise_if_not_found=False)
+        # A database with no such service: the ones delivered with the module. The first one is used for
+        # the days too when somebody has set it to delivered quantities.
+        template = as_ordered
+        if not forfait and not (as_ordered and as_ordered.sudo().active
+                                and as_ordered.sudo().invoice_policy == 'delivery'):
+            template = delivered
         return template.product_variant_id if template and template.sudo().active else Product
 
     def action_create_order(self):

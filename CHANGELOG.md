@@ -2,6 +2,9 @@
 
 ## 19.0.2.40.3 - 2026-12-23
 
+- "Create the quote" without a service of your own: the days of a daily rate take the new service "Mission days
+  (delivered)", invoiced on the validated days (the former one invoiced all the days ordered in advance). A fixed
+  price only takes a service invoiced as ordered. Existing products and orders are not changed.
 - Travel allowance entered by hand, or an expense moved to an allowance category: no tax (it took the purchase tax
   of the category). Existing expenses are not changed.
 - Generated travel allowances carry no tax: they took the purchase tax of their category.
