@@ -238,6 +238,10 @@ class TestAnomalies(TransactionCase):
         self.assertEqual(report.missing_days, report.potential_days - 4.0)
 
     def test_an_absence_in_hours_over_several_days_is_not_counted_on_each(self):
+        # A French company: Odoo's own rule for part time work needs its paid time off type.
+        if 'l10n_fr_reference_leave_type' in self.company._fields:
+            self.company.l10n_fr_reference_leave_type = self.env['hr.leave.type'].create(
+                {'name': 'Paid time off', 'requires_allocation': False})
         kind = self.env['hr.leave.type'].create({
             'name': 'Hourly absence', 'requires_allocation': False, 'leave_validation_type': 'no_validation',
             'request_unit': 'hour'})

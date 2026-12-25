@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- French companies without a reference time off type: a mission of an employee with a working schedule of their
+  own is saved (it stopped with "You must first define a reference time off type").
+
 ## 19.0.2.40.3 - 2026-12-23
 
 - "Create the quote" without a service of your own: the days of a daily rate take the new service "Mission days

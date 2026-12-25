@@ -1005,6 +1005,18 @@ class HrLeave(models.Model):
                 kwargs['body'] = Markup(rewritten) if isinstance(body, Markup) else rewritten
         return super().message_post(**kwargs)
 
+    def _l10n_fr_leave_applies(self):
+        """A mission is not a time off: the French rule for part time work never applies to it.
+
+        l10n_fr_hr_holidays, when installed, stops with "define a reference time off type" as soon
+        as the employee's working schedule is not the company's and the company has none set.
+        This module does not depend on it: it is the only caller of this method.
+        """
+        self.ensure_one()
+        if self.project_id:
+            return False
+        return super()._l10n_fr_leave_applies()
+
     def _compute_dashboard_warning_message(self):
         super()._compute_dashboard_warning_message()
         for record in self:
