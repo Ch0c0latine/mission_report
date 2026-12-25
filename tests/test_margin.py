@@ -4,6 +4,8 @@
 """Margin calculation: the figures of a reference case (consultant at 40 000 € + 55 € a day)."""
 from unittest.mock import patch
 
+from datetime import date
+
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.exceptions import AccessError
@@ -168,6 +170,40 @@ class TestMargin(TransactionCase):
         self.assertEqual(order.project_id, sheet.project_id)
         self.assertEqual(sum(order.order_line.mapped('product_uom_qty')), 19 + 20)
         self.assertEqual(order.order_line.price_unit, 500.0)
+
+    def test_without_a_service_of_its_own_the_days_are_invoiced_as_delivered(self):
+        self.env['product.template'].search([
+            ('service_tracking', '=', 'task_in_project'),
+            ('id', 'not in', [template.id for template in (
+                self.env.ref('mission_report.%s' % name, raise_if_not_found=False)
+                for name in ('product_mission_days', 'product_mission_days_delivered')) if template])]).active = False
+        partner = self.env['res.partner'].create({'name': "Client livraison"})
+        sheet = self._sheet(partner_id=partner.id, start_date='2031-05-01', duration_months=2.0)
+        sheet.action_generate_months()
+        sheet.action_create_order()
+        order = sheet.order_id
+        order.action_confirm()
+        line = order.order_line
+        self.assertEqual(line.product_id.invoice_policy, 'delivery')
+        self.assertEqual(line.qty_to_invoice, 0.0)
+        self.env['mission.activity.report']._sale_sync_delivered(
+            [order.project_id.id], {order.project_id.id: [(date(2031, 5, 5), 1.0, 'day')]})
+        self.assertEqual((line.qty_delivered, line.qty_to_invoice), (1.0, 1.0))
+
+    def test_a_fixed_price_is_not_multiplied_by_the_days(self):
+        self.env['product.product'].create({
+            'name': "Delivered service", 'type': 'service', 'service_tracking': 'task_in_project',
+            'invoice_policy': 'delivery'})
+        partner = self.env['res.partner'].create({'name': "Client forfait"})
+        sheet = self._sheet(partner_id=partner.id, start_date='2031-05-01', duration_months=2.0)
+        sheet.action_generate_months()
+        sheet.write({'billing_mode': 'forfait', 'mission_days': 40.0})
+        sheet.fixed_price = 12000.0
+        sheet.action_create_order()
+        line = sheet.order_id.order_line
+        self.assertEqual(line.product_id.invoice_policy, 'order')
+        sheet.order_id.action_confirm()
+        self.assertEqual((line.qty_to_invoice, line.price_unit), (1.0, 12000.0))
 
     def test_the_payslip_cost_replaces_the_charges(self):
         sheet = self._sheet(payslip_monthly_cost=5000.0)

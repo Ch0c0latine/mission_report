@@ -12,4 +12,15 @@
         <field name="list_price">0.0</field>
         <field name="service_tracking">task_in_project</field>
     </record>
+    <!-- The same for days sold at a daily rate: invoiced as the validated days are delivered. The one above
+         keeps its policy (invoiced as ordered): fixed prices, and the orders already made with it. -->
+    <record id="product_mission_days_delivered" model="product.template">
+        <field name="name">Mission days (delivered)</field>
+        <field name="type">service</field>
+        <field name="sale_ok" eval="True"/>
+        <field name="purchase_ok" eval="False"/>
+        <field name="list_price">0.0</field>
+        <field name="service_tracking">task_in_project</field>
+        <field name="invoice_policy">delivery</field>
+    </record>
 </odoo>
