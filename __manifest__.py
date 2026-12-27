@@ -4,7 +4,7 @@
 {
     'name': 'Mission Activity Reports',
     'version': '20.0.2.40.4',
-    'summary': "Monthly activity report (CRA, compte rendu d'activité) a mission report and consultant timesheet alternative, by day or hour. Daily rate, days delivered on sales orders.",
+    'summary': "Monthly activity report (CRA, compte rendu d'activité): a mission report and consultant timesheet alternative, by day or hour. Daily rate, days delivered on sales orders.",
     'description': """
 Mission Activity Reports
 ========================
