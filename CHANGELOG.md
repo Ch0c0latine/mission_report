@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## 19.0.2.40.3 - 2026-12-27
 
 - French companies without a reference time off type: a mission of an employee with a working schedule of their
   own is saved (it stopped with "You must first define a reference time off type").
-
-## 19.0.2.40.3 - 2026-12-23
-
 - "Create the quote" without a service of your own: the days of a daily rate take the new service "Mission days
   (delivered)", invoiced on the validated days (the former one invoiced all the days ordered in advance). A fixed
   price only takes a service invoiced as ordered. Existing products and orders are not changed.
